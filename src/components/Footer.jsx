@@ -21,8 +21,10 @@ const Footer = () => {
                     <h4>Convert PDF</h4>
                     <ul>
                         <li><Link to="/jpg-to-pdf" className="footer-link">JPG to PDF</Link></li>
+                        <li><Link to="/google-drive-to-pdf" className="footer-link">Google Drive to PDF</Link></li>
                         <li><Link to="/pdf-to-jpg" className="footer-link">PDF to JPG</Link></li>
                         <li><Link to="/pdf-to-word" className="footer-link">PDF to Word</Link></li>
+                        <li><Link to="/ocr-pdf" className="footer-link">OCR PDF</Link></li>
                     </ul>
                 </div>
                 <div className="footer-col">

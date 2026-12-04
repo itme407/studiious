@@ -568,6 +568,73 @@ export const toolMarketingData = {
             { question: "Does it preserve images?", answer: "The current version focus on high-quality text extraction. Complex image layouts may require manual adjustment in Word." },
             { question: "Is it really free?", answer: "Yes, our PDF to Word converter is completely free to use with no hidden costs or watermarks." }
         ]
+    },
+    'ocr': {
+        title: "OCR PDF Online Free | Make Scanned PDFs Searchable",
+        description: "Convert scanned, image-based PDFs into fully searchable and selectable documents in seconds. Supports 24 languages (up to 4 simultaneously) while preserving your original page layout 100% locally in your browser.",
+        features: [
+            { icon: Sparkles, title: "Make PDFs Searchable", text: "Adds an invisible, selectable text layer so you can Ctrl+F, highlight, and copy text" },
+            { icon: Layers, title: "24 Languages Supported", text: "Recognize English, Spanish, Arabic, Chinese, Japanese, French, German, and more — up to 4 at once" },
+            { icon: Shield, title: "100% Private Browser OCR", text: "Powered by WebAssembly OCR directly on your device; your scanned files never leave your computer" },
+            { icon: Smartphone, title: "Preserves Original Layout", text: "Your original scan quality, images, and visual appearance remain completely intact" }
+        ],
+        details: [
+            {
+                title: "Invisible Searchable Text Layer",
+                text: "Our OCR engine analyzes each scanned page, detects word bounding boxes, and embeds an invisible text layer aligned to the exact position of the scanned text—making every page searchable without altering how it looks.",
+                icon: FileText
+            },
+            {
+                title: "Multi-Language & Hybrid PDF Support",
+                text: "Select up to 4 languages simultaneously for multilingual documents, and choose whether to OCR all pages or automatically skip pages that already contain selectable digital text.",
+                icon: Zap
+            }
+        ],
+        steps: [
+            { title: "Upload Scanned PDF", text: "Click \"Select PDF file\" or drag and drop your scanned or image-based PDF into the workspace." },
+            { title: "Select Document Languages", text: "Pick up to 4 languages present in your document and choose your OCR accuracy and page mode." },
+            { title: "Download Searchable PDF", text: "Run OCR in your browser and download your searchable PDF or copy the extracted plain text." }
+        ],
+        faqs: [
+            { question: "What does OCR PDF do?", answer: "Optical Character Recognition (OCR) reads text inside scanned images or photographed PDF pages and embeds an invisible, selectable text layer on top so you can search (Ctrl+F), highlight, and copy text." },
+            { question: "Will OCR change how my PDF looks?", answer: "No. Your original scanned pages and visual appearance remain untouched—the recognized text is placed in a transparent layer directly over the matching words." },
+            { question: "How many languages can I select?", answer: "You can choose from 24 supported languages and select up to 4 languages simultaneously for mixed-language documents." },
+            { question: "Are my scanned documents uploaded to a server?", answer: "No. OCR runs 100% locally in your web browser using WebAssembly (Tesseract.js). Your documents never leave your device." },
+            { question: "Can I also copy or download the extracted text?", answer: "Yes! Once OCR finishes, you can preview all recognized text, copy it to your clipboard with one click, or download it as a .txt file alongside your searchable PDF." }
+        ]
+    },
+    'gdrive2pdf': {
+        title: "Google Drive to PDF — Convert Drive, Docs, Slides & Sheets to PDF",
+        description: "Paste any Google Drive, Google Docs, Google Slides, or Google Sheets link and convert it to a clean, high-fidelity PDF in seconds. No extensions or software required.",
+        features: [
+            { icon: Zap, title: "Instant Link Conversion", text: "Supports Google Docs, Google Slides, Google Sheets, and shared Google Drive file links" },
+            { icon: FileText, title: "Live Document Preview", text: "Preview your shared Google Drive document right inside the workspace before exporting" },
+            { icon: Shield, title: "Direct & Private Export", text: "Exports directly from Google's native document data using your browser session—no third-party storage" },
+            { icon: Smartphone, title: "Custom Sheet Layout", text: "Choose paper size (A4 / Letter), orientation, fit-to-width, and gridlines for Google Sheets" }
+        ],
+        details: [
+            {
+                title: "All Google Workspace Formats",
+                text: "Automatically detects whether your pasted URL is a Google Doc, Google Slides presentation, Google Sheets spreadsheet, or standard Google Drive file and builds the optimal PDF export.",
+                icon: Layers
+            },
+            {
+                title: "High-Fidelity Native Export",
+                text: "Instead of taking blurry screenshots, our converter exports directly from Google's vector document engine so text stays sharp, selectable, and searchable.",
+                icon: Sparkles
+            }
+        ],
+        steps: [
+            { title: "Copy Google Drive Link", text: "Copy the shareable URL from Google Drive, Google Docs, Google Slides, or Google Sheets." },
+            { title: "Paste & Configure", text: "Paste the link into the converter, preview the document, and adjust PDF export options if needed." },
+            { title: "Convert & Download PDF", text: "Click Convert to PDF to download your high-resolution PDF document immediately." }
+        ],
+        faqs: [
+            { question: "Which Google Drive links are supported?", answer: "We support Google Docs (docs.google.com/document), Google Slides (docs.google.com/presentation), Google Sheets (docs.google.com/spreadsheets), and standard Google Drive file links (drive.google.com/file/d/... or open?id=...)." },
+            { question: "Does the link need to be public?", answer: "If you are signed into Google in your browser with access to the file, direct export works even for private/shared files. For anyone else, set sharing to 'Anyone with the link'." },
+            { question: "Are my Google Drive files stored on your servers?", answer: "No. Everything runs directly in your browser—your link is parsed locally and exported straight from Google." },
+            { question: "Can I customize page size and orientation?", answer: "Yes! For Google Sheets exports, you can customize Paper Size (A4, Letter, Legal), Orientation (Portrait or Landscape), Fit to Width, and Gridlines." }
+        ]
     }
 };
 

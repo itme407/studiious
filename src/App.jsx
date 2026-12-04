@@ -23,6 +23,8 @@ const CompressPdfTool = lazy(() => import('./components/CompressPdfTool'));
 const RedactPdfTool = lazy(() => import('./components/RedactPdfTool'));
 const WatermarkRemoverTool = lazy(() => import('./components/WatermarkRemoverTool'));
 const PdfToWordTool = lazy(() => import('./components/PdfToWordTool'));
+const OcrPdfTool = lazy(() => import('./components/OcrPdfTool'));
+const GoogleDriveToPdfTool = lazy(() => import('./components/GoogleDriveToPdfTool'));
 
 import Footer from './components/Footer';
 import CookieConsent from './components/CookieConsent';
@@ -54,7 +56,9 @@ import {
   ProtectPdfIcon,
   EditPdfIcon,
   PageNumbersIcon,
-  RedactPdfIcon
+  RedactPdfIcon,
+  OcrPdfIcon,
+  GoogleDriveToPdfIcon
 } from './components/DpdfIcons';
 
 const pathToMarketingKey = {
@@ -66,8 +70,10 @@ const pathToMarketingKey = {
   '/compress-pdf': 'compress',
   '/jpg-to-pdf': 'img2pdf',
   '/image-to-pdf': 'img2pdf',
+  '/google-drive-to-pdf': 'gdrive2pdf',
   '/pdf-to-jpg': 'pdf2jpg',
   '/pdf-to-word': 'pdf2word',
+  '/ocr-pdf': 'ocr',
   '/rotate-pdf': 'rotate',
   '/page-numbers': 'numberer',
   '/watermark-pdf': 'watermark',
@@ -86,8 +92,10 @@ const toolKeywords = {
   'organize': "organize PDF, reorder PDF pages, rotate PDF pages, move pages in PDF online, organize documents",
   'compress': "compress PDF, shrink PDF size, reduce PDF size, PDF compressor online, optimize PDF quality",
   'img2pdf': "jpg to PDF, image to PDF converter, png to PDF, photos to PDF online, convert jpg to PDF free",
+  'gdrive2pdf': "google drive to pdf, google slides to pdf, google docs to pdf, google sheets to pdf, convert drive link to pdf",
   'pdf2jpg': "pdf to jpg, convert PDF to images, extract images from PDF, PDF to jpeg converter online",
   'pdf2word': "pdf to word, convert PDF to docx, PDF to word converter online, editable word document free",
+  'ocr': "OCR PDF, make PDF searchable, scanned PDF to text, OCR PDF online free, recognize text in PDF",
   'rotate': "rotate PDF, fix PDF orientation, turn PDF pages, rotate PDF online, rotate single page",
   'numberer': "add page numbers to PDF, PDF page numbering online, insert page numbers, format PDF page numbers",
   'watermark': "watermark PDF, add watermark online, PDF watermark creator, text watermark, image watermark",
@@ -116,6 +124,7 @@ const categories = [
     title: "CONVERT TO PDF",
     tools: [
       { path: '/jpg-to-pdf', name: 'JPG to PDF', desc: 'Convert JPG images to PDF in seconds. Easily adjust orientation and margins.', icon: <ImagesToPdfIcon />, component: ImageToPdfTool },
+      { path: '/google-drive-to-pdf', name: 'Google Drive to PDF', desc: 'Convert Google Drive, Docs, Slides, and Sheets links into PDF in seconds.', icon: <GoogleDriveToPdfIcon />, component: GoogleDriveToPdfTool },
     ]
   },
   {
@@ -124,6 +133,7 @@ const categories = [
     tools: [
       { path: '/pdf-to-jpg', name: 'PDF to JPG', desc: 'Convert each PDF page into a JPG or extract all images contained in a PDF.', icon: <PdfToImagesIcon />, component: PdfToJpgTool },
       { path: '/pdf-to-word', name: 'PDF to Word', desc: 'Convert PDF documents to editable Word files with high accuracy.', icon: <PdfToWordIcon />, component: PdfToWordTool },
+      { path: '/ocr-pdf', name: 'OCR PDF', desc: 'Convert scanned PDFs into searchable and selectable text documents.', icon: <OcrPdfIcon />, component: OcrPdfTool },
     ]
   },
   {

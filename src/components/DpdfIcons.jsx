@@ -214,3 +214,30 @@ export const RedactPdfIcon = ({ size = 48, className = "" }) => (
   </svg>
 );
 
+export const OcrPdfIcon = ({ size = 48, className = "" }) => (
+  <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true">
+    <path d="M 10 3.5 H 34 L 42 11.5 V 40.5 Q 42 44.5 38 44.5 H 10 Q 6 44.5 6 40.5 V 7.5 Q 6 3.5 10 3.5 Z" fill="#C7D2FE" />
+    <path d="M 34 3.5 V 9.5 Q 34 11.5 36 11.5 H 42 Z" fill="#FFFFFF" opacity="0.55" />
+    <g fill="#818CF8">
+      <rect x="12" y="14" width="16" height="2.6" rx="1.3" />
+      <rect x="12" y="19.5" width="22" height="2.6" rx="1.3" />
+      <rect x="12" y="25" width="14" height="2.6" rx="1.3" />
+    </g>
+    <circle cx="31" cy="31" r="9.5" fill="#4F46E5" stroke="#FFFFFF" strokeWidth="2.5" />
+    <path d="M 38 38 L 43.5 43.5" stroke="#4F46E5" strokeWidth="3.5" strokeLinecap="round" />
+    <text x="31" y="34" textAnchor="middle" fill="#FFFFFF" fontSize="6.5" fontWeight="800" fontFamily="Inter, -apple-system, sans-serif">OCR</text>
+  </svg>
+);
+
+export const GoogleDriveToPdfIcon = ({ size = 48, className = "" }) => (
+  <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true">
+    <path d="M 10 3.5 H 34 L 42 11.5 V 40.5 Q 42 44.5 38 44.5 H 10 Q 6 44.5 6 40.5 V 7.5 Q 6 3.5 10 3.5 Z" fill="#DBEAFE" />
+    <path d="M 34 3.5 V 9.5 Q 34 11.5 36 11.5 H 42 Z" fill="#FFFFFF" opacity="0.6" />
+    <path d="M 24 14 L 32 28 H 25.5 L 17.5 14 Z" fill="#F59E0B" />
+    <path d="M 17.5 14 L 11 25.5 L 14.2 31 L 20.8 19.5 Z" fill="#10B981" />
+    <path d="M 14.2 31 H 28.8 L 32 25.5 H 17.4 Z" fill="#2563EB" />
+    <rect x="18" y="32" width="24" height="12" rx="3.5" fill="#FB212F" stroke="#FFFFFF" strokeWidth="2" />
+    <text x="30" y="40.5" textAnchor="middle" fill="#FFFFFF" fontSize="7" fontWeight="800" fontFamily="Inter, -apple-system, sans-serif">PDF</text>
+  </svg>
+);
+
