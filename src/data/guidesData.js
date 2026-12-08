@@ -526,5 +526,348 @@ export const guidesData = [
                 path: "/privacy"
             }
         ]
+    },
+    {
+        slug: "ocr-scanned-pdf-searchable-text",
+        title: "How OCR Works: Turning Scanned PDFs into Searchable, Selectable Text",
+        description: "Learn how Optical Character Recognition (OCR) converts flat scanned PDFs into searchable, selectable, and screen-reader accessible documents directly in your browser.",
+        keywords: "OCR PDF, searchable PDF, scanned PDF to text, Tesseract OCR, make PDF searchable, browser OCR",
+        category: "Productivity",
+        readTime: "7 min read",
+        publishDate: "December 2026",
+        author: "SealPDF Engineering Team",
+        excerpt: "Scanned documents are really just stacks of images. Optical Character Recognition (OCR) analyzes those pixels and embeds an invisible, searchable text layer without altering the visual scan.",
+        content: [
+            {
+                type: "heading",
+                text: "Why Scanned PDFs Aren't Searchable by Default",
+                id: "why-not-searchable"
+            },
+            {
+                type: "paragraph",
+                text: "When you feed a paper contract, tax receipt, or textbook chapter through a flatbed scanner or mobile scanning app, the device captures a bitmap image (essentially a photograph) of each page and wraps those images inside a PDF container. Even though your eyes can read the words on the screen, a computer only sees a grid of colored pixels."
+            },
+            {
+                type: "paragraph",
+                text: "Because there are no character codes stored in the PDF's text stream, pressing Ctrl+F returns zero results, text cannot be highlighted or copied, and assistive screen readers cannot read the document aloud."
+            },
+            {
+                type: "heading",
+                text: "How Optical Character Recognition (OCR) Solves This",
+                id: "how-ocr-works"
+            },
+            {
+                type: "paragraph",
+                text: "OCR engines work in several sequential stages to bridge the gap between raw pixels and structured text:"
+            },
+            {
+                type: "list",
+                items: [
+                    "<strong>Pre-processing &amp; Binarization:</strong> The engine converts color or grayscale scans into high-contrast black-and-white bitmaps, removes scanner noise, and detects page skew.",
+                    "<strong>Layout Segmentation:</strong> Algorithms divide the page into columns, paragraphs, tables, and graphics so multi-column articles are read in the right order.",
+                    "<strong>Character &amp; Word Recognition:</strong> Neural networks (such as LSTM models in modern Tesseract) match pixel shapes against trained language dictionaries.",
+                    "<strong>Invisible Text Layer Injection:</strong> Finally, the recognized words are written into the PDF at their exact X/Y coordinates using transparent text rendering mode—keeping your original scan visually intact while making every word selectable."
+                ]
+            },
+            {
+                type: "table",
+                headers: ["Scan Quality Factor", "Impact on OCR Accuracy", "Recommended Target"],
+                rows: [
+                    ["Resolution (DPI)", "Low DPI blurs serifs and punctuation", "300 DPI for standard print; 400+ DPI for small footnotes"],
+                    ["Page Orientation", "Sideways or upside-down text fails line detection", "Rotate pages upright before running OCR"],
+                    ["Lighting &amp; Contrast", "Shadows from phone cameras cause missed words", "Even lighting, flat page, high text-to-paper contrast"],
+                    ["Language Selection", "Wrong dictionary misreads accents and ligatures", "Select exact document language(s) before processing"]
+                ]
+            },
+            {
+                type: "callout",
+                style: "tip",
+                text: "Running OCR inside your browser with WebAssembly means sensitive legal, medical, and financial scans never have to be uploaded to a third-party cloud server just to become searchable."
+            },
+            {
+                type: "link",
+                text: "Try SealPDF's Free Browser OCR Tool",
+                path: "/ocr-pdf"
+            }
+        ]
+    },
+    {
+        slug: "merge-and-organize-multi-page-pdfs",
+        title: "Best Practices for Merging, Reordering, and Splitting Multi-Document PDFs",
+        description: "Master multi-page PDF assembly: learn when to merge, split, extract, or reorder pages for job applications, accounting packets, and legal bundles.",
+        keywords: "merge PDF, split PDF, organize PDF pages, extract PDF pages, remove blank PDF pages, PDF workflow",
+        category: "Workflow",
+        readTime: "6 min read",
+        publishDate: "December 2026",
+        author: "SealPDF Editorial Team",
+        excerpt: "Assembling polished multi-document PDFs requires knowing which operation—Merge, Split, Extract, Remove, or Organize—fits each stage of document preparation.",
+        content: [
+            {
+                type: "heading",
+                text: "Choosing the Right Page-Management Tool",
+                id: "choosing-tool"
+            },
+            {
+                type: "paragraph",
+                text: "Many people waste time running multiple passes because they pick the wrong starting operation. Understanding the subtle differences between merging, splitting, extracting, and organizing keeps your workflow fast and preserves vector quality."
+            },
+            {
+                type: "table",
+                headers: ["Operation", "Best Use Case", "Original File Affected?"],
+                rows: [
+                    ["<strong>Merge PDF</strong>", "Combining separate files (e.g., resume + cover letter + certificates) into one sequential PDF.", "No — creates a new combined file"],
+                    ["<strong>Split PDF</strong>", "Breaking a large PDF into multiple smaller files by page ranges or single pages.", "No — outputs multiple new PDFs"],
+                    ["<strong>Extract Pages</strong>", "Pulling 2–5 specific pages from a 100-page report into one focused document.", "No — copies only selected pages"],
+                    ["<strong>Remove Pages</strong>", "Dropping a few stray blank scans or cover sheets from an otherwise complete PDF.", "No — exports a cleaned copy"],
+                    ["<strong>Organize PDF</strong>", "Visually dragging thumbnails to reorder, rotate, and delete pages in one pass.", "No — exports the rearranged PDF"]
+                ]
+            },
+            {
+                type: "heading",
+                text: "A Clean 4-Step Assembly Checklist",
+                id: "assembly-checklist"
+            },
+            {
+                type: "list",
+                items: [
+                    "<strong>1. Fix Orientation First:</strong> If one scanned attachment is sideways, rotate it before merging so the combined packet reads smoothly.",
+                    "<strong>2. Strip Blank &amp; Overflow Pages:</strong> Duplex scanners and spreadsheet exports often leave blank trailing pages. Remove them before finalizing.",
+                    "<strong>3. Standardize Page Order:</strong> Use visual thumbnails to verify exhibits, appendices, and signature pages sit in logical order.",
+                    "<strong>4. Apply Page Numbers Last:</strong> Once the page sequence is final, stamp continuous page numbers across the unified document."
+                ]
+            },
+            {
+                type: "callout",
+                style: "warning",
+                text: "Avoid using 'Print to PDF' just to extract a few pages from a document. Printing to PDF often re-renders fonts as outlines or images, breaking searchability and bloating file size. Direct PDF page extraction copies the original page objects losslessly."
+            },
+            {
+                type: "link",
+                text: "Open SealPDF Merge Tool",
+                path: "/merge-pdf"
+            }
+        ]
+    },
+    {
+        slug: "pdf-page-margins-crop-and-print-prep",
+        title: "Preparing PDFs for Print & Digital Reading: Cropping Margins, Page Size & Orientation",
+        description: "How PDF MediaBox and CropBox work, why scanned pages look sideways or overly padded on tablets, and how to prep PDFs for clean printing.",
+        keywords: "crop PDF, rotate PDF, PDF margins, CropBox vs MediaBox, print PDF preparation, fix sideways PDF",
+        category: "Formatting",
+        readTime: "6 min read",
+        publishDate: "December 2026",
+        author: "SealPDF Editorial Team",
+        excerpt: "Wide scanner margins, printer crop marks, and sideways pages ruin reading on tablets and waste ink on paper. Learn how to fix page boundaries and orientation permanently.",
+        content: [
+            {
+                type: "heading",
+                text: "Why PDF Cropping Matters for Tablets and E-Readers",
+                id: "why-crop"
+            },
+            {
+                type: "paragraph",
+                text: "Academic journals, scanned books, and architectural exports often carry generous white borders or printer registration marks. On a 27-inch desktop monitor, those margins go unnoticed. On an 11-inch tablet or e-reader, however, wide margins shrink the actual body text until it becomes tiring to read."
+            },
+            {
+                type: "paragraph",
+                text: "Cropping trims away the empty perimeter by updating the page's visible boundary (the CropBox) without re-encoding or blurring your underlying text."
+            },
+            {
+                type: "heading",
+                text: "Permanent Rotation vs. Temporary Viewer Rotation",
+                id: "permanent-rotation"
+            },
+            {
+                type: "paragraph",
+                text: "Clicking 'Rotate View' in Chrome, Edge, or Preview only rotates the image on your screen for that session. The moment you email the file to a colleague or upload it to a portal, it opens sideways again. A dedicated PDF Rotator writes the updated 90°, 180°, or 270° rotation attribute directly into the PDF's page dictionary so every viewer displays it upright."
+            },
+            {
+                type: "list",
+                items: [
+                    "<strong>Mixed-Orientation Packets:</strong> Rotate only the landscape spreadsheet pages inside a portrait report—never rotate the whole file blindly.",
+                    "<strong>Dark Scanner Borders:</strong> Cropping out black edges from book scans saves significant printer toner and produces clean handouts.",
+                    "<strong>Consistent Margins:</strong> When printing double-sided, verify that odd and even pages share balanced inner margins."
+                ]
+            },
+            {
+                type: "link",
+                text: "Trim Margins With Crop PDF",
+                path: "/crop-pdf"
+            }
+        ]
+    },
+    {
+        slug: "remove-pdf-watermarks-legally-and-cleanly",
+        title: "Understanding PDF Watermark Removal: Vector Objects, Flattened Layers & Cleanups",
+        description: "Discover how PDF watermarks are stored internally, why white-out boxes fail, and how structural object removal cleans authorized documents.",
+        keywords: "remove watermark from PDF, PDF watermark remover, clean DRAFT stamp PDF, PDF object tree",
+        category: "Editing",
+        readTime: "5 min read",
+        publishDate: "December 2026",
+        author: "SealPDF Engineering Team",
+        excerpt: "Not all watermarks are stored the same way. Understanding whether a watermark is a separate PDF vector object or flattened into a scan determines how cleanly it can be removed.",
+        content: [
+            {
+                type: "heading",
+                text: "How Watermarks Are Stored Inside a PDF",
+                id: "how-stored"
+            },
+            {
+                type: "paragraph",
+                text: "When an author stamps 'DRAFT' or 'INTERNAL USE ONLY' onto a digital PDF, the generator usually inserts a repeating Form XObject, text operator, or semi-transparent image overlay into each page's content stream. Because it exists as a discrete object separate from the body paragraphs, a smart watermark remover can identify that recurring signature and delete it cleanly."
+            },
+            {
+                type: "paragraph",
+                text: "By contrast, if someone prints a watermarked document to paper and scans it back in, the watermark pixels are permanently merged with the text pixels into a single flat raster image."
+            },
+            {
+                type: "table",
+                headers: ["Watermark Type", "Internal Structure", "Removal Result"],
+                rows: [
+                    ["Digital Text / Vector Stamp", "Separate PDF text or XObject layer", "Clean structural removal; body text untouched"],
+                    ["Digital Overlay Logo (PNG)", "Separate Image XObject referenced per page", "Clean removal without disturbing nearby text"],
+                    ["Flattened / Scanned Stamp", "Merged into page bitmap pixels", "Cannot be cleanly separated without editing the image"]
+                ]
+            },
+            {
+                type: "callout",
+                style: "warning",
+                text: "Always respect copyright and licensing terms. Watermark removal tools should only be used on documents you own, created, or have explicit permission to modify—such as removing your own 'DRAFT' stamp before final publication."
+            },
+            {
+                type: "link",
+                text: "Try Smart Watermark Remover",
+                path: "/remove-watermark"
+            }
+        ]
+    },
+    {
+        slug: "convert-images-and-google-drive-docs-to-pdf",
+        title: "Converting JPGs, Scans, and Google Workspace Files into Print-Ready PDFs",
+        description: "Turn phone photos, PNG receipts, and shared Google Docs, Slides, or Sheets links into standardized, portable PDF documents.",
+        keywords: "JPG to PDF, image to PDF, Google Drive to PDF, Google Docs to PDF, convert photos to PDF",
+        category: "Conversion",
+        readTime: "6 min read",
+        publishDate: "December 2026",
+        author: "SealPDF Editorial Team",
+        excerpt: "Whether you are packaging smartphone photos of receipts or freezing a live Google Doc for a client submission, converting to PDF locks your layout across every device.",
+        content: [
+            {
+                type: "heading",
+                text: "Standardizing Phone Photos Into Clean PDF Pages",
+                id: "photos-to-pdf"
+            },
+            {
+                type: "paragraph",
+                text: "Modern smartphone cameras shoot 12-to-48 megapixel images with non-standard aspect ratios. Attaching five raw JPGs to an email or portal forces reviewers to open each image separately and often triggers resolution mismatches when printed."
+            },
+            {
+                type: "list",
+                items: [
+                    "<strong>Choose A4 or US Letter for Forms:</strong> Standard paper sizes ensure your receipts, IDs, and signed forms print cleanly without edge clipping.",
+                    "<strong>Use Fit-to-Image for Artwork:</strong> If you are compiling design mockups or wide screenshots, Fit-to-Image prevents awkward white bars.",
+                    "<strong>Compress Afterward if Needed:</strong> High-res camera photos can create 15+ MB PDFs. Running Compress PDF afterward easily brings them under 2 MB."
+                ]
+            },
+            {
+                type: "heading",
+                text: "Why Freeze Google Docs, Slides, and Sheets as PDFs?",
+                id: "gdrive-to-pdf"
+            },
+            {
+                type: "paragraph",
+                text: "Live cloud links are great for collaboration, but terrible for formal submissions. A recipient might lack permissions, view accidental live edits, or see broken fonts. Exporting a Google Drive file to PDF creates an immutable snapshot you can immediately merge, watermark, or password-protect."
+            },
+            {
+                type: "link",
+                text: "Convert Images to PDF Now",
+                path: "/jpg-to-pdf"
+            }
+        ]
+    },
+    {
+        slug: "pdf-page-numbering-and-bates-formatting",
+        title: "Adding Professional Page Numbers to Contracts, Theses, and Legal Bundles",
+        description: "Learn how to format continuous page numbers across merged PDFs, choose margin placement, and avoid overlapping existing footers.",
+        keywords: "add page numbers to PDF, PDF page numbering, Page X of Y PDF, number merged PDF",
+        category: "Formatting",
+        readTime: "5 min read",
+        publishDate: "December 2026",
+        author: "SealPDF Editorial Team",
+        excerpt: "Merged PDFs from multiple sources often lack continuous pagination. Adding clean, consistent page numbers prevents confusion during contract reviews and academic grading.",
+        content: [
+            {
+                type: "heading",
+                text: "Why Continuous Pagination Matters",
+                id: "why-pagination"
+            },
+            {
+                type: "paragraph",
+                text: "Imagine reviewing a 60-page vendor agreement or court exhibit bundle where Appendix A restarts at page 1, Appendix B has no numbers at all, and the main contract ends on page 24. During a live call, asking everyone to 'turn to page 3 of the second attachment' wastes time and causes costly misunderstandings."
+            },
+            {
+                type: "heading",
+                text: "Choosing Format, Placement, and Starting Pages",
+                id: "format-placement"
+            },
+            {
+                type: "list",
+                items: [
+                    "<strong>Use 'Page X of Y' for Formal Packets:</strong> Showing total page count lets recipients verify immediately that no pages were dropped during printing or scanning.",
+                    "<strong>Skip the Cover Page:</strong> Starting numbering on page 2 keeps title pages and executive covers clean.",
+                    "<strong>Check Footer Clearance:</strong> If your source documents already have footers at the bottom center, place new unified numbers in the top-right or bottom-right corner."
+                ]
+            },
+            {
+                type: "link",
+                text: "Add Page Numbers to Your PDF",
+                path: "/page-numbers"
+            }
+        ]
+    },
+    {
+        slug: "compress-pdf-under-2mb-for-portals",
+        title: "How to Compress a PDF Under 2 MB for Visa, Job, and Government Portals",
+        description: "Practical steps to shrink oversized scanned PDFs under strict 1 MB or 2 MB upload limits while keeping signatures and text legible.",
+        keywords: "compress PDF under 2MB, reduce PDF size for visa portal, shrink PDF upload limit, compress scanned PDF",
+        category: "Optimization",
+        readTime: "6 min read",
+        publishDate: "December 2026",
+        author: "SealPDF Engineering Team",
+        excerpt: "Government, university, and job application portals frequently enforce strict 1 MB or 2 MB file size caps. Here is how to hit those limits without turning your text into unreadable blur.",
+        content: [
+            {
+                type: "heading",
+                text: "Why Portal Uploads Fail Even When a PDF Looks Simple",
+                id: "why-portals-fail"
+            },
+            {
+                type: "paragraph",
+                text: "A 5-page PDF exported from Microsoft Word might be only 180 KB, while a 5-page PDF scanned on a phone or office copier can easily balloon to 18 MB. That happens because scanners save full-color, uncompressed 300–600 DPI bitmaps for every single page."
+            },
+            {
+                type: "heading",
+                text: "Step-by-Step Strategy to Hit Under 2 MB",
+                id: "strategy"
+            },
+            {
+                type: "list",
+                items: [
+                    "<strong>1. Remove Unnecessary Pages First:</strong> Strip blank back-pages or extra instruction sheets using Remove Pages before compressing.",
+                    "<strong>2. Start With Recommended Compression:</strong> Test the Recommended preset first—it shrinks embedded images while keeping stamps and signatures crisp.",
+                    "<strong>3. Switch to Extreme Only if Needed:</strong> If a 20-page scan is still over 2 MB, use Extreme compression or split the packet into two separate uploads if the portal allows."
+                ]
+            },
+            {
+                type: "callout",
+                style: "tip",
+                text: "Always open your compressed PDF at 100% zoom before submitting to a visa or university portal to confirm that passport numbers, dates, and handwritten signatures remain sharp."
+            },
+            {
+                type: "link",
+                text: "Compress Your PDF Now",
+                path: "/compress-pdf"
+            }
+        ]
     }
 ];

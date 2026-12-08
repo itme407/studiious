@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { 
     Check, 
     ChevronDown, 
@@ -9,7 +10,8 @@ import {
     Zap,
     Layers,
     Shield,
-    Smartphone
+    Smartphone,
+    BookOpen
 } from 'lucide-react';
 import { toolMarketingData } from '../data/toolMarketingData';
 import '../styles/MarketingSection.css';
@@ -129,7 +131,7 @@ const MarketingSection = ({ toolId }) => {
                     <div style={{ display: 'flex', gap: '30px' }}>
                         <div style={{ flex: 1 }}>
                             <h3>Your Data, Protected</h3>
-                            <p>EU servers, GDPR compliant, 256-bit encryption. Files are permanently erased after processing.</p>
+                            <p>Client-side WebAssembly processing keeps your files on your device. GDPR compliant with zero permanent storage.</p>
                         </div>
                         <div className="step-icon-wrapper secure" style={{ alignSelf: 'center' }}>
                             <Shield size={24} />
@@ -167,6 +169,41 @@ const MarketingSection = ({ toolId }) => {
                     ))}
                 </div>
             </section>
+
+            {/* Technical Deep Dive & Best Practices */}
+            {data.deepDive && (
+                <section className="marketing-deep-dive" style={{ margin: '3rem 0', padding: '2rem', borderRadius: '16px', background: 'var(--bg-white)', border: '1px solid var(--border-color)' }}>
+                    <h3 style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '1rem' }}>
+                        {data.deepDive.heading}
+                    </h3>
+                    {(data.deepDive.paragraphs || []).map((p, idx) => (
+                        <p key={idx} style={{ color: 'var(--text-muted)', lineHeight: 1.7, marginBottom: '1rem' }}>
+                            {p}
+                        </p>
+                    ))}
+                    {data.deepDive.tips?.length > 0 && (
+                        <div style={{ marginTop: '1.25rem' }}>
+                            <h4 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: '0.75rem' }}>
+                                Practical Tips &amp; Best Practices
+                            </h4>
+                            <ul style={{ paddingLeft: '1.25rem', color: 'var(--text-muted)', lineHeight: 1.7, margin: 0 }}>
+                                {data.deepDive.tips.map((tip, idx) => (
+                                    <li key={idx} style={{ marginBottom: '0.5rem' }}>{tip}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                    {data.deepDive.relatedGuide && (
+                        <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <BookOpen size={16} color="var(--primary)" />
+                            <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Recommended reading:</span>
+                            <Link to={data.deepDive.relatedGuide.path} style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--primary)', textDecoration: 'none' }}>
+                                {data.deepDive.relatedGuide.label} &rarr;
+                            </Link>
+                        </div>
+                    )}
+                </section>
+            )}
 
             {/* FAQ Section */}
             <section className="marketing-faq">

@@ -103,6 +103,7 @@ const GoogleDriveToPdfTool = () => {
     const [orientation, setOrientation] = useState('portrait');
     const [fitToWidth, setFitToWidth] = useState(true);
     const [showGridlines, setShowGridlines] = useState(true);
+    const [authUser, setAuthUser] = useState(''); // '' | '0' | '1' | '2'
 
     const parsed = useMemo(() => {
         if (!urlInput.trim()) return null;
@@ -113,16 +114,21 @@ const GoogleDriveToPdfTool = () => {
         if (!parsed || parsed.error) return null;
         const { type, fileId, gid } = parsed;
 
+        const authSuffix = authUser !== '' ? `&authuser=${authUser}` : '';
+        const authQuery = authUser !== '' ? `?authuser=${authUser}` : '';
+
         if (type === 'docs') {
             return {
                 previewUrl: `https://docs.google.com/document/d/${fileId}/preview`,
-                exportUrl: `https://docs.google.com/document/d/${fileId}/export?format=pdf`,
+                exportUrl: `https://docs.google.com/document/d/${fileId}/export?format=pdf${authSuffix}`,
+                viewUrl: `https://docs.google.com/document/d/${fileId}/view${authQuery}`,
             };
         }
         if (type === 'slides') {
             return {
                 previewUrl: `https://docs.google.com/presentation/d/${fileId}/preview`,
-                exportUrl: `https://docs.google.com/presentation/d/${fileId}/export/pdf`,
+                exportUrl: `https://docs.google.com/presentation/d/${fileId}/export/pdf${authQuery}`,
+                viewUrl: `https://docs.google.com/presentation/d/${fileId}/view${authQuery}`,
             };
         }
         if (type === 'sheets') {
@@ -134,16 +140,19 @@ const GoogleDriveToPdfTool = () => {
                 gridlines: String(showGridlines),
             });
             if (gid) params.set('gid', gid);
+            if (authUser !== '') params.set('authuser', authUser);
             return {
                 previewUrl: `https://docs.google.com/spreadsheets/d/${fileId}/preview`,
                 exportUrl: `https://docs.google.com/spreadsheets/d/${fileId}/export?${params.toString()}`,
+                viewUrl: `https://docs.google.com/spreadsheets/d/${fileId}/view${authQuery}`,
             };
         }
         return {
             previewUrl: `https://drive.google.com/file/d/${fileId}/preview`,
-            exportUrl: `https://drive.google.com/uc?export=download&id=${fileId}`,
+            exportUrl: `https://drive.google.com/uc?export=download&id=${fileId}${authSuffix}`,
+            viewUrl: `https://drive.google.com/file/d/${fileId}/view${authQuery}`,
         };
-    }, [parsed, paperSize, orientation, fitToWidth, showGridlines]);
+    }, [parsed, paperSize, orientation, fitToWidth, showGridlines, authUser]);
 
     const handlePaste = async () => {
         setError('');
@@ -443,6 +452,26 @@ const GoogleDriveToPdfTool = () => {
                                     >
                                         <ExternalLink size={14} /> Open Direct PDF Download
                                     </a>
+                                    <a
+                                        href={urls.viewUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '0.35rem',
+                                            padding: '0.45rem 0.85rem',
+                                            borderRadius: '8px',
+                                            border: '1px solid #86efac',
+                                            background: '#fff',
+                                            color: '#166534',
+                                            textDecoration: 'none',
+                                            fontSize: '0.84rem',
+                                            fontWeight: 600,
+                                        }}
+                                    >
+                                        <ExternalLink size={14} /> Open in Google Drive
+                                    </a>
                                     <button
                                         type="button"
                                         onClick={handleCopyExportUrl}
@@ -464,6 +493,9 @@ const GoogleDriveToPdfTool = () => {
                                         {copiedLink ? 'Copied Export URL' : 'Copy Export URL'}
                                     </button>
                                 </div>
+                                <p style={{ fontSize: '0.78rem', margin: '0.7rem 0 0 0', color: '#15803d', lineHeight: 1.45 }}>
+                                    <strong>Permission error?</strong> If Google says <em>&ldquo;Only the owner and editors can download this file&rdquo;</em>, the file owner has disabled downloads for viewers in Google Drive. Try switching your Google Account in Export Settings or ask the owner to enable viewer downloads.
+                                </p>
                             </div>
                         )}
                     </div>
@@ -568,6 +600,29 @@ const GoogleDriveToPdfTool = () => {
                                 </div>
                             </div>
                         )}
+
+                        <div className="control-item">
+                            <label htmlFor="gdrive-authuser">Google Account (if multiple signed in)</label>
+                            <select
+                                id="gdrive-authuser"
+                                value={authUser}
+                                onChange={(e) => setAuthUser(e.target.value)}
+                                style={{
+                                    width: '100%',
+                                    padding: '0.6rem 0.75rem',
+                                    borderRadius: '8px',
+                                    border: '1px solid var(--border-color)',
+                                    background: 'var(--bg-white)',
+                                    color: 'var(--text-main)',
+                                    fontSize: '0.85rem',
+                                }}
+                            >
+                                <option value="">Default Browser Account</option>
+                                <option value="0">Account 1 (authuser=0)</option>
+                                <option value="1">Account 2 (authuser=1)</option>
+                                <option value="2">Account 3 (authuser=2)</option>
+                            </select>
+                        </div>
                     </div>
                 </aside>
             </main>

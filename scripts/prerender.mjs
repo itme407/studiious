@@ -243,6 +243,14 @@ function main() {
         }
       ]
     };
+    const deepDiveHtml = data.deepDive
+      ? `<section>
+          <h2>${escapeHtml(data.deepDive.heading)}</h2>
+          ${(data.deepDive.paragraphs || []).map(p => `<p>${escapeHtml(p)}</p>`).join('')}
+          ${data.deepDive.tips?.length ? `<h3>Practical Tips &amp; Best Practices</h3><ul>${data.deepDive.tips.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul>` : ''}
+          ${data.deepDive.relatedGuide ? `<p>Related Guide: <a href="${data.deepDive.relatedGuide.path}">${escapeHtml(data.deepDive.relatedGuide.label)}</a></p>` : ''}
+        </section>`
+      : '';
     const body = `
       <nav aria-label="Breadcrumb"><a href="/">Home</a> / <span>${escapeHtml(tool.name)}</span></nav>
       <h1>${escapeHtml(tool.name)}</h1>
@@ -256,6 +264,7 @@ function main() {
         <h2>How to ${escapeHtml(tool.name)} in 3 Steps</h2>
         <ol>${data.steps.map(s => `<li><strong>${escapeHtml(s.title)}:</strong> ${escapeHtml(s.text)}</li>`).join('')}</ol>
       </section>
+      ${deepDiveHtml}
       <section>
         <h2>Frequently Asked Questions</h2>
         ${data.faqs.map(f => `<h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p>`).join('')}
@@ -339,6 +348,11 @@ function main() {
       if (b.type === 'paragraph') return `<p>${b.text}</p>`;
       if (b.type === 'list') return `<ul>${b.items.map(i => `<li>${i}</li>`).join('')}</ul>`;
       if (b.type === 'callout') return `<blockquote>${escapeHtml(b.text)}</blockquote>`;
+      if (b.type === 'table') {
+        const thead = `<thead><tr>${b.headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>`;
+        const tbody = `<tbody>${b.rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>`;
+        return `<table>${thead}${tbody}</table>`;
+      }
       if (b.type === 'link') return `<p><a href="${b.path}">${escapeHtml(b.text)}</a></p>`;
       return '';
     }).join('');
@@ -346,6 +360,7 @@ function main() {
       <nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/guides">Guides</a> / <span>${escapeHtml(guide.title)}</span></nav>
       <article>
         <h1>${escapeHtml(guide.title)}</h1>
+        <p><small>By ${escapeHtml(guide.author || 'SealPDF Editorial Team')} &middot; ${escapeHtml(guide.publishDate || '2026')} &middot; ${escapeHtml(guide.readTime || '5 min read')}</small></p>
         <p>${escapeHtml(guide.excerpt)}</p>
         ${articleHtml}
       </article>
@@ -359,7 +374,7 @@ function main() {
     count++;
   }
 
-  // 5. Static info pages
+  // 5. Static info & trust pages (full semantic HTML for crawlers)
   const staticPages = [
     {
       path: '/help',
@@ -367,7 +382,32 @@ function main() {
       description: 'Get answers to frequently asked questions about SealPDF file processing security, GDPR compliance, and tools support.',
       keywords: 'help center, FAQ, support, PDF processing, local browser processing, GDPR FAQ, SealPDF support',
       h1: 'SealPDF Help & Support Center',
-      body: '<p>Find answers about browser-based PDF processing, GDPR compliance, file limits, and troubleshooting.</p>'
+      body: `
+        <p>Have questions about document security, local WebAssembly processing workflows, or troubleshooting? Browse our frequently asked questions or reach out to our support team.</p>
+        <section>
+          <h2>Privacy Architecture: Zero-Upload Browser Processing</h2>
+          <p>Most SealPDF tools—including Merge, Split, Rotate, Remove Pages, Page Numbering, Crop, Protect, Redact, and Watermark—run directly inside your web browser sandbox. Your source PDF stays on your device, is processed in browser memory, and is saved straight to your downloads folder without ever touching a remote server.</p>
+        </section>
+        <section>
+          <h2>Frequently Asked Questions</h2>
+          <h3>How does SealPDF process my files? Are they secure?</h3>
+          <p>Core PDF operations execute locally in your browser using JavaScript and WebAssembly. Your files are never uploaded to external servers for those tools. For operations requiring specialized parsing, transfers are encrypted over HTTPS and processed ephemerally in memory with zero permanent storage.</p>
+          <h3>Is SealPDF GDPR and CCPA compliant?</h3>
+          <p>Yes. SealPDF does not require registration to use core tools, does not profile document contents, and does not retain uploaded files.</p>
+          <h3>Are there any file size limits?</h3>
+          <p>Local browser-based tools have no hard server upload cap; capacity depends on your device memory (RAM). Cloud-assisted conversions support files up to 50 MB for stable performance.</p>
+          <h3>What is the difference between visual blackout and true redaction?</h3>
+          <p>Drawing a black rectangle over text leaves the underlying text selectable and extractable in the PDF stream. SealPDF's Redact tool structurally removes the targeted text and vector objects from the PDF data so sensitive information cannot be recovered.</p>
+          <h3>Why did my PDF to Word conversion shift some formatting?</h3>
+          <p>PDFs use fixed page coordinates while Word documents use reflowable paragraphs. If a PDF uses custom embedded fonts not installed on your system, Word substitutes the closest system font, which can slightly alter line wrapping.</p>
+          <h3>Is SealPDF free to use?</h3>
+          <p>Yes. Core tools are free to use with no SealPDF branding or forced watermarks added to your output files.</p>
+        </section>
+        <section>
+          <h2>Still Need Help?</h2>
+          <p>Visit our <a href="/contact">Contact page</a> or email <a href="mailto:support@sealpdf.com">support@sealpdf.com</a> for technical assistance.</p>
+        </section>
+      `
     },
     {
       path: '/about',
@@ -375,7 +415,22 @@ function main() {
       description: 'Learn more about SealPDF, our mission, values, and how we build secure, browser-based tools to simplify your PDF workflow.',
       keywords: 'about us, PDF toolkit story, free PDF mission, SealPDF',
       h1: 'About SealPDF',
-      body: '<p>SealPDF builds fast, privacy-first PDF utilities that run directly in your browser using WebAssembly.</p>'
+      body: `
+        <p>SealPDF was established with a singular mission: to provide secure, fast, and accessible PDF tools to users around the globe without expensive licenses, forced registrations, or compromises to personal privacy.</p>
+        <h2>Our Mission &amp; Vision</h2>
+        <p>PDFs are the building blocks of commerce, legal systems, education, and everyday administration. Yet editing, merging, compressing, or watermarking documents often forces people into bloated desktop suites or opaque cloud upload services. SealPDF packs 19 focused utilities into a lightweight, responsive web application.</p>
+        <h2>Privacy by Design: Client-Side Execution</h2>
+        <p>Unlike traditional online converters that copy your documents onto third-party servers, SealPDF compiles rendering and PDF manipulation libraries to run directly inside your browser memory. When you merge pages, stamp watermarks, rotate pages, or add page numbers, your documents never leave your device.</p>
+        <h2>Core Principles</h2>
+        <ul>
+          <li><strong>Data Sovereignty:</strong> Your files belong to you. We never audit, inspect, analyze, or archive document contents.</li>
+          <li><strong>Speed &amp; Simplicity:</strong> Drag-and-drop workflows designed to finish tasks in seconds without clutter.</li>
+          <li><strong>Technological Innovation:</strong> Leveraging modern browser APIs and WebAssembly to bring desktop-grade PDF capabilities to any OS.</li>
+          <li><strong>Universal Access:</strong> Core utilities remain free with zero forced watermarks on your exported documents.</li>
+        </ul>
+        <h2>Compliance &amp; Transparency</h2>
+        <p>SealPDF aligns with GDPR, CCPA, and COPPA privacy principles. Read our <a href="/privacy">Privacy Policy</a>, <a href="/terms">Terms of Service</a>, or explore our <a href="/guides">Technical Guides</a>.</p>
+      `
     },
     {
       path: '/contact',
@@ -383,7 +438,17 @@ function main() {
       description: 'Get in touch with the SealPDF team for support, feature requests, or general inquiries.',
       keywords: 'contact, support, feedback, PDF tool help, SealPDF',
       h1: 'Contact SealPDF',
-      body: '<p>Reach out to the SealPDF team for support, feedback, or partnership inquiries.</p>'
+      body: `
+        <p>Have inquiries about document security, feature requests, bug reports, or technical support? Contact the SealPDF support desk. Our team responds to inquiries within 24–48 business hours.</p>
+        <h2>Direct Contact Channels</h2>
+        <ul>
+          <li><strong>Support Desk:</strong> <a href="mailto:support@sealpdf.com">support@sealpdf.com</a></li>
+          <li><strong>Feedback &amp; Feature Requests:</strong> <a href="mailto:feedback@sealpdf.com">feedback@sealpdf.com</a></li>
+          <li><strong>Operations HQ:</strong> SealPDF Technologies Ltd., 14 East Plaza, Suite 400, London, EC1A 1BB, United Kingdom</li>
+          <li><strong>Operational Hours:</strong> Monday – Friday, 09:00 – 18:00 GMT</li>
+        </ul>
+        <p>Before reaching out, you may also find immediate answers in our <a href="/help">Help &amp; Support Center</a> or <a href="/guides">PDF Guides</a>.</p>
+      `
     },
     {
       path: '/privacy',
@@ -391,7 +456,28 @@ function main() {
       description: 'Read our privacy policy to understand how we protect your files and personal information. Complete local browser safety.',
       keywords: 'privacy policy, data security, PDF privacy, SealPDF',
       h1: 'Privacy Policy',
-      body: '<p>Your files are processed locally in your browser whenever possible and are never stored permanently.</p>'
+      body: `
+        <p><strong>Last Updated:</strong> August 1, 2026</p>
+        <h2>1. Introduction</h2>
+        <p>Welcome to SealPDF. We are committed to respecting and protecting the privacy of our visitors and users across <a href="https://seal-pdf.com/">seal-pdf.com</a>.</p>
+        <h2>2. Local Client-Side Processing &amp; File Security</h2>
+        <p>Most of SealPDF's core features (including merging, splitting, watermarking, rotating, and numbering) execute entirely inside your local web browser using JavaScript and WebAssembly.</p>
+        <ul>
+          <li><strong>No Permanent Storage:</strong> Your PDF files and images are never permanently saved or stored on our servers.</li>
+          <li><strong>Browser Execution:</strong> Local tasks never transmit your file contents over the network.</li>
+          <li><strong>Temporary Processing:</strong> Any server-assisted task is transmitted over HTTPS and deleted immediately after completion.</li>
+        </ul>
+        <h2>3. Information We Collect</h2>
+        <p>We collect minimal non-personal technical metrics (browser type, OS, referring page, and aggregated performance telemetry) and use local storage for preferences such as dark mode.</p>
+        <h2>4. Third-Party Advertising &amp; Google AdSense</h2>
+        <p>SealPDF uses Google AdSense to serve ads. Google and third-party vendors may use cookies to serve ads based on prior visits. You can opt out of personalized advertising via <a href="https://adssettings.google.com/">Google Ad Settings</a> or <a href="https://www.aboutads.info/choices/">AboutAds.info</a>.</p>
+        <h2>5. Web Analytics</h2>
+        <p>We use Google Analytics and Microsoft Clarity to understand aggregated usage patterns without inspecting document contents.</p>
+        <h2>6. GDPR &amp; CCPA Rights</h2>
+        <p>Users have the right to know, access, delete, and not be discriminated against regarding personal data under GDPR and CCPA.</p>
+        <h2>7. Contact</h2>
+        <p>For privacy inquiries, email <a href="mailto:support@sealpdf.com">support@sealpdf.com</a> or visit our <a href="/contact">Contact page</a>.</p>
+      `
     },
     {
       path: '/terms',
@@ -399,7 +485,25 @@ function main() {
       description: 'Read the SealPDF Terms of Service. Understand our usage conditions and security commitments.',
       keywords: 'terms of service, user agreement, PDF tools terms, SealPDF',
       h1: 'Terms of Service',
-      body: '<p>Review the terms and conditions for using SealPDF online document utilities.</p>'
+      body: `
+        <p><strong>Last Updated:</strong> August 1, 2026</p>
+        <h2>1. Acceptance of Terms</h2>
+        <p>By accessing or using SealPDF at <a href="https://seal-pdf.com/">seal-pdf.com</a>, you agree to be bound by these Terms of Service.</p>
+        <h2>2. Use of Service</h2>
+        <p>SealPDF provides browser-based PDF manipulation utilities. You are solely responsible for the files you process and must not use the service for unlawful or unauthorized purposes.</p>
+        <h2>3. User Responsibilities</h2>
+        <ul>
+          <li>Do not process or distribute malware, viruses, or harmful payloads.</li>
+          <li>Respect intellectual property and copyright laws for all documents you edit or convert.</li>
+          <li>Do not attempt to disrupt, reverse-engineer, or overload service infrastructure.</li>
+        </ul>
+        <h2>4. Limitation of Liability</h2>
+        <p>SealPDF is provided "as is" without warranties of any kind. Always keep backups of critical original documents before editing or redacting.</p>
+        <h2>5. Modification of Terms</h2>
+        <p>We may update these terms periodically. Continued use of the site constitutes acceptance of the updated terms.</p>
+        <h2>6. Contact</h2>
+        <p>Questions about these terms can be directed to <a href="mailto:support@sealpdf.com">support@sealpdf.com</a>.</p>
+      `
     }
   ];
 
