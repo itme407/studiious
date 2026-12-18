@@ -113,13 +113,99 @@ const tokenizeStream = (s) => {
     return tokens;
 };
 
+const hexToUnicodeStr = (hex) => {
+    const clean = hex.replace(/\s/g, '');
+    if (clean.length >= 4 && clean.length % 4 === 0) {
+        let out = '';
+        for (let i = 0; i < clean.length; i += 4) {
+            const cp = parseInt(clean.substr(i, 4), 16);
+            if (cp > 0) out += String.fromCharCode(cp);
+        }
+        return out;
+    }
+    const cp = parseInt(clean, 16);
+    return cp > 0 ? String.fromCharCode(cp) : '';
+};
+
+const parseToUnicodeCMap = (cmapText) => {
+    const map = new Map();
+    let codeBytes = 2;
+
+    const csMatch = cmapText.match(/begincodespacerange([\s\S]*?)endcodespacerange/);
+    if (csMatch) {
+        const firstHex = csMatch[1].match(/<([0-9A-Fa-f]+)>/);
+        if (firstHex) codeBytes = Math.max(1, Math.floor(firstHex[1].length / 2));
+    }
+
+    const bfcharBlocks = cmapText.matchAll(/beginbfchar([\s\S]*?)endbfchar/g);
+    for (const block of bfcharBlocks) {
+        const pairs = block[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g);
+        for (const m of pairs) {
+            if (m[1].length === 2) codeBytes = 1;
+            else if (m[1].length === 4) codeBytes = 2;
+            map.set(parseInt(m[1], 16), hexToUnicodeStr(m[2]));
+        }
+    }
+
+    const bfrangeBlocks = cmapText.matchAll(/beginbfrange([\s\S]*?)endbfrange/g);
+    for (const block of bfrangeBlocks) {
+        let body = block[1];
+        // First handle array-form ranges: <start> <end> [<u1> <u2> ...]
+        body = body.replace(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[([^\]]+)\]/g, (_, sHex, eHex, arrBody) => {
+            if (sHex.length === 2) codeBytes = 1;
+            else if (sHex.length === 4) codeBytes = 2;
+            const start = parseInt(sHex, 16);
+            const end = parseInt(eHex, 16);
+            const items = Array.from(arrBody.matchAll(/<([0-9A-Fa-f]+)>/g));
+            for (let idx = 0; idx < items.length && start + idx <= end; idx++) {
+                map.set(start + idx, hexToUnicodeStr(items[idx][1]));
+            }
+            return '';
+        });
+        // Then handle single-base ranges: <start> <end> <base>
+        const rngMatches = body.matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g);
+        for (const m of rngMatches) {
+            if (m[1].length === 2) codeBytes = 1;
+            else if (m[1].length === 4) codeBytes = 2;
+            const start = parseInt(m[1], 16);
+            const end = parseInt(m[2], 16);
+            const base = parseInt(m[3], 16);
+            for (let c = start; c <= end; c++) {
+                map.set(c, String.fromCodePoint(base + (c - start)));
+            }
+        }
+    }
+
+    return { map, codeBytes };
+};
+
 // Decode a PDF string token (literal string or hex string) to JavaScript string
-const decodePdfToken = (rawToken) => {
+const decodePdfToken = (rawToken, toUnicode = null) => {
     if (!rawToken) return '';
     const raw = rawToken.trim();
     if (raw.startsWith('<') && raw.endsWith('>')) {
         const hex = raw.slice(1, -1).replace(/\s/g, '');
         let s = '';
+        if (toUnicode && toUnicode.map.size > 0) {
+            const step = toUnicode.codeBytes * 2;
+            for (let k = 0; k < hex.length; k += step) {
+                const code = parseInt(hex.substr(k, step) || '0', 16);
+                if (toUnicode.map.has(code)) {
+                    s += toUnicode.map.get(code);
+                } else if (code > 0 && code < 0x10000) {
+                    s += String.fromCharCode(code);
+                }
+            }
+            return s;
+        }
+        // Fallback: detect UTF-16BE (<0041005A>) vs 1-byte ASCII
+        if (hex.length >= 4 && hex.length % 4 === 0 && /^(00[0-9A-Fa-f]{2})+$/.test(hex)) {
+            for (let k = 0; k < hex.length; k += 4) {
+                const byteVal = parseInt(hex.substr(k + 2, 2), 16);
+                if (byteVal > 0) s += String.fromCharCode(byteVal);
+            }
+            return s;
+        }
         for (let k = 0; k < hex.length; k += 2) {
             const byteVal = parseInt(hex.substr(k, 2) || '0', 16);
             if (byteVal > 0) s += String.fromCharCode(byteVal);
@@ -148,7 +234,16 @@ const decodePdfToken = (rawToken) => {
                 s += inner[k++];
             }
         }
-        return s.replace(/\0/g, '');
+        const cleaned = s.replace(/\0/g, '');
+        if (toUnicode && toUnicode.map.size > 0 && toUnicode.codeBytes === 1) {
+            let mapped = '';
+            for (let i = 0; i < cleaned.length; i++) {
+                const code = cleaned.charCodeAt(i);
+                mapped += toUnicode.map.has(code) ? toUnicode.map.get(code) : cleaned[i];
+            }
+            return mapped;
+        }
+        return cleaned;
     }
     if (raw.startsWith('[') && raw.endsWith(']')) {
         const inner = raw.slice(1, -1);
@@ -165,12 +260,12 @@ const decodePdfToken = (rawToken) => {
                     k++;
                     if (d === 0) break;
                 }
-                s += decodePdfToken(inner.slice(start, k));
+                s += decodePdfToken(inner.slice(start, k), toUnicode);
             } else if (inner[k] === '<') {
                 let start = k;
                 while (k < inner.length && inner[k] !== '>') k++;
                 k++;
-                s += decodePdfToken(inner.slice(start, k));
+                s += decodePdfToken(inner.slice(start, k), toUnicode);
             } else {
                 while (k < inner.length && !/[\s\[\]<>()\/%]/.test(inner[k])) k++;
             }
@@ -199,6 +294,8 @@ const isWatermarkMatch = (decodedText, targetKeywords = []) => {
     const alphaOnly = clean.replace(/[^a-z0-9]/g, '');
     if (alphaOnly.length >= 4 && defaultWatermarkRegex.test(alphaOnly)) return true;
 
+    const compactClean = clean.replace(/\s+/g, '');
+
     for (const target of targetKeywords) {
         if (!target) continue;
         const normTarget = target.toLowerCase().trim();
@@ -208,6 +305,10 @@ const isWatermarkMatch = (decodedText, targetKeywords = []) => {
         // OR the clean word is an exact match of target (for length >= 4)
         if (clean.includes(normTarget)) return true;
         if (clean.length >= 4 && normTarget === clean) return true;
+
+        // Also match space-stripped form for split Tj/TJ runs (e.g. "AZDocuments" vs "AZ Documents")
+        const compactTarget = normTarget.replace(/\s+/g, '');
+        if (compactTarget.length >= 5 && compactClean.includes(compactTarget)) return true;
     }
 
     return false;
@@ -574,10 +675,34 @@ const WatermarkRemoverTool = () => {
                     const content = await page.getTextContent();
                     const pageStrings = new Set();
                     let angledBuffer = '';
+                    let lineBuffer = '';
+                    let lastLineY = null;
+                    let lastLineRight = null;
 
                     for (const item of content.items) {
-                        const s = item.str.trim();
+                        const rawStr = item.str || '';
+                        const s = rawStr.trim();
                         const isTrulyAngled = isMatrixAngled(item.transform);
+                        const x = item.transform ? item.transform[4] : 0;
+                        const y = item.transform ? item.transform[5] : 0;
+                        const w = item.width || 0;
+
+                        // Group consecutive same-baseline, horizontally adjacent straight items
+                        if (!isTrulyAngled && s.length > 0) {
+                            const sameLine = lastLineY !== null && Math.abs(y - lastLineY) < 2.5;
+                            const closeX = lastLineRight !== null && Math.abs(x - lastLineRight) < 25;
+                            if (sameLine && closeX) {
+                                lineBuffer += (lineBuffer.endsWith(' ') || rawStr.startsWith(' ') ? '' : ' ') + s;
+                            } else {
+                                if (lineBuffer.trim().length >= 3) {
+                                    pageStrings.add(`${lineBuffer.trim()}|@|straight`);
+                                }
+                                lineBuffer = s;
+                            }
+                            lastLineY = y;
+                            lastLineRight = x + w;
+                        }
+
                         if (isTrulyAngled && s.length > 0 && s.length < 3) {
                             angledBuffer += s;
                         } else {
@@ -589,6 +714,9 @@ const WatermarkRemoverTool = () => {
                         if (s.length >= 3) {
                             pageStrings.add(`${s}|@|${isTrulyAngled ? 'angled' : 'straight'}`);
                         }
+                    }
+                    if (lineBuffer.trim().length >= 3) {
+                        pageStrings.add(`${lineBuffer.trim()}|@|straight`);
                     }
                     if (angledBuffer.length >= 3) {
                         pageStrings.add(`${angledBuffer}|@|angled`);
@@ -656,8 +784,19 @@ const WatermarkRemoverTool = () => {
                 }
             });
 
+            // Collect domain brand stems (e.g. www.azdocuments.in -> "azdocuments")
+            const domainStems = new Set();
             potentialTextWatermarks.forEach(t => {
-                if (isWatermarkMatch(t.text) || t.isAngled) {
+                const domainMatch = t.text.toLowerCase().match(/\b(?:www\.)?([a-z0-9_-]{4,})\.(?:in|com|org|net|edu)\b/i);
+                if (domainMatch && domainMatch[1]) {
+                    domainStems.add(domainMatch[1].replace(/[^a-z0-9]/g, ''));
+                }
+            });
+
+            potentialTextWatermarks.forEach(t => {
+                const compact = t.text.toLowerCase().replace(/[^a-z0-9]/g, '');
+                const matchesBrandStem = t.confidence >= 0.7 && Array.from(domainStems).some(stem => compact.includes(stem));
+                if (isWatermarkMatch(t.text) || t.isAngled || matchesBrandStem) {
                     autoSelectedTxt.add(t.text);
                 }
             });
@@ -843,12 +982,47 @@ const WatermarkRemoverTool = () => {
             for (const page of pages) page.node.delete(PDFName.of('Annots'));
         }
 
-        // 4. Target texts
+        // 4. Target texts & Font ToUnicode CMap Builder
         const targetKeywords = Array.from(selectedText);
-        if (targetText.trim()) targetKeywords.push(targetText.trim());
+        if (targetText.trim()) {
+            targetText.split(/[,;\n]+/).forEach(part => {
+                const t = part.trim();
+                if (t) targetKeywords.push(t);
+            });
+        }
+
+        const buildFontMap = (resObj) => {
+            const fontMap = new Map();
+            if (!resObj || typeof resObj.get !== 'function') return fontMap;
+            const fontDictRef = resObj.get(PDFName.of('Font'));
+            if (!fontDictRef) return fontMap;
+            const fontDict = pdfDoc.context.lookup(fontDictRef);
+            if (!fontDict || typeof fontDict.entries !== 'function') return fontMap;
+            for (const [fName, fRef] of fontDict.entries()) {
+                const fontObj = pdfDoc.context.lookup(fRef);
+                if (!fontObj || typeof fontObj.get !== 'function') continue;
+                const toUniRef = fontObj.get(PDFName.of('ToUnicode'));
+                if (toUniRef) {
+                    const toUniStream = pdfDoc.context.lookup(toUniRef);
+                    if (toUniStream instanceof PDFRawStream) {
+                        try {
+                            const cmapText = decompressStream(toUniStream);
+                            const parsed = parseToUnicodeCMap(cmapText);
+                            if (parsed.map.size > 0) {
+                                const nameStr = fName instanceof PDFName ? fName.decodeText() : fName.toString().replace(/^\//, '');
+                                fontMap.set(nameStr, parsed);
+                            }
+                        } catch (e) {
+                            console.warn("ToUnicode parse skip", e);
+                        }
+                    }
+                }
+            }
+            return fontMap;
+        };
 
         // Process a raw stream
-        const processStream = (stream, pageIndex, pageWidth, pageHeight, isFormXObject = false) => {
+        const processStream = (stream, pageIndex, pageWidth, pageHeight, isFormXObject = false, fontMap = new Map()) => {
             try {
                 const rawContent = decompressStream(stream);
                 const tokens = tokenizeStream(rawContent);
@@ -864,6 +1038,7 @@ const WatermarkRemoverTool = () => {
                     inText: false,
                     markedStack: [],
                     font: null,
+                    leading: 0,
                     matrix: [1, 0, 0, 1, 0, 0],
                     textMatrix: [1, 0, 0, 1, 0, 0]
                 };
@@ -944,11 +1119,56 @@ const WatermarkRemoverTool = () => {
                             curState.isTmAngled = false;
                             btTextBuffer = [];
                         } else if (t.raw === 'ET') {
-                            if (btTextBuffer.length > 1 && targetKeywords.length > 0) {
-                                const combined = btTextBuffer.map(b => b.str).join('');
-                                if (isWatermarkMatch(combined, targetKeywords)) {
-                                    for (const entry of btTextBuffer) {
-                                        tokens[entry.argIdx].raw = entry.op === 'TJ' ? '[]' : '()';
+                            if (btTextBuffer.length > 1) {
+                                // Build compact string & map each character index back to its buffer entry
+                                let compactStr = '';
+                                const charOwner = [];
+                                btTextBuffer.forEach((entry, eIdx) => {
+                                    const part = entry.str.toLowerCase().replace(/\s+/g, '');
+                                    for (let c = 0; c < part.length; c++) {
+                                        compactStr += part[c];
+                                        charOwner.push(eIdx);
+                                    }
+                                });
+
+                                const matchedEntries = new Set();
+                                const markSpan = (startIdx, endIdx) => {
+                                    for (let pos = startIdx; pos < endIdx; pos++) {
+                                        if (charOwner[pos] !== undefined) matchedEntries.add(charOwner[pos]);
+                                    }
+                                };
+
+                                // Check regex & domain patterns on combined text
+                                const domainRe = /[a-z0-9_-]{3,}\.(?:in|com|org|net|edu)/gi;
+                                for (const m of compactStr.matchAll(domainRe)) {
+                                    markSpan(m.index, m.index + m[0].length);
+                                }
+                                const defRe = /(?:vtugo|vtudeveloper|vtusync|confidential|draft|sample|donotcopy|studiedsmart|thanksto|watermark|copyright|preview)/gi;
+                                for (const m of compactStr.matchAll(defRe)) {
+                                    markSpan(m.index, m.index + m[0].length);
+                                }
+                                for (const kw of targetKeywords) {
+                                    const ck = (kw || '').toLowerCase().replace(/\s+/g, '');
+                                    if (ck.length < 3) continue;
+                                    let from = 0;
+                                    while (true) {
+                                        const hit = compactStr.indexOf(ck, from);
+                                        if (hit === -1) break;
+                                        markSpan(hit, hit + ck.length);
+                                        from = hit + ck.length;
+                                    }
+                                }
+
+                                if (matchedEntries.size > 0) {
+                                    for (const eIdx of matchedEntries) {
+                                        const entry = btTextBuffer[eIdx];
+                                        if (entry.op === 'TJ') {
+                                            for (let k = entry.startIdx + 1; k < entry.endIdx; k++) {
+                                                tokens[k].raw = '';
+                                            }
+                                        } else {
+                                            tokens[entry.startIdx].raw = '()';
+                                        }
                                     }
                                     modified = true;
                                 }
@@ -962,9 +1182,15 @@ const WatermarkRemoverTool = () => {
                             if (p >= 0 && tokens[p].raw.startsWith('/')) {
                                 curState.font = tokens[p].raw.replace(/^\//, '');
                             }
+                        } else if (t.raw === 'TL') {
+                            const nums = getPreviousNumbers(tokens, idx, 1);
+                            if (nums.length === 1) curState.leading = nums[0];
+                        } else if (t.raw === 'T*') {
+                            curState.textMatrix = multiplyMatrix([1, 0, 0, 1, 0, -(curState.leading || 0)], curState.textMatrix);
                         } else if (t.raw === 'Td' || t.raw === 'TD') {
                             const nums = getPreviousNumbers(tokens, idx, 2);
                             if (nums.length === 2) {
+                                if (t.raw === 'TD') curState.leading = -nums[1];
                                 curState.textMatrix = multiplyMatrix([1, 0, 0, 1, nums[0], nums[1]], curState.textMatrix);
                             }
                         } else if (t.raw === 'Tm') {
@@ -1062,8 +1288,25 @@ const WatermarkRemoverTool = () => {
 
                             let p = idx - 1;
                             while (p >= 0 && tokens[p].type === 'ws') p--;
-                            const rawArg = p >= 0 ? tokens[p].raw : '';
-                            const decodedStr = decodePdfToken(rawArg);
+
+                            let argStart = p;
+                            const argEnd = p;
+                            let rawArg = p >= 0 ? tokens[p].raw : '';
+
+                            if (t.raw === 'TJ' && p >= 0 && tokens[p].type === 'arr_close') {
+                                let arrDepth = 1;
+                                let q = p - 1;
+                                while (q >= 0 && arrDepth > 0) {
+                                    if (tokens[q].type === 'arr_close') arrDepth++;
+                                    else if (tokens[q].type === 'arr_open') arrDepth--;
+                                    q--;
+                                }
+                                argStart = q + 1;
+                                rawArg = tokens.slice(argStart, argEnd + 1).map(tk => tk.raw).join('');
+                            }
+
+                            const activeToUnicode = curState.font ? fontMap.get(curState.font) || null : null;
+                            const decodedStr = decodePdfToken(rawArg, activeToUnicode);
 
                             // Condition 1: Rotated diagonal watermark text (e.g. 45 deg VTUSYNC.IN)
                             if (removeAngledText && isCurrentlyAngled()) isTarget = true;
@@ -1089,12 +1332,18 @@ const WatermarkRemoverTool = () => {
                             }
 
                             if (isTarget) {
-                                if (p >= 0) {
-                                    tokens[p].raw = t.raw === 'TJ' ? '[]' : '()';
+                                if (argStart >= 0 && argEnd >= argStart) {
+                                    if (t.raw === 'TJ' && tokens[argStart].type === 'arr_open' && tokens[argEnd].type === 'arr_close') {
+                                        for (let k = argStart + 1; k < argEnd; k++) {
+                                            tokens[k].raw = '';
+                                        }
+                                    } else {
+                                        tokens[argEnd].raw = '()';
+                                    }
                                     modified = true;
                                 }
-                            } else if (p >= 0 && curState.inText) {
-                                btTextBuffer.push({ argIdx: p, op: t.raw, str: decodedStr });
+                            } else if (argStart >= 0 && argEnd >= argStart && curState.inText) {
+                                btTextBuffer.push({ startIdx: argStart, endIdx: argEnd, op: t.raw, str: decodedStr });
                             }
                         }
                     }
@@ -1109,9 +1358,15 @@ const WatermarkRemoverTool = () => {
         };
 
         // 5. Scrub all Page Content Streams
+        const globalFontMap = new Map();
         for (let pIdx = 0; pIdx < pages.length; pIdx++) {
             const page = pages[pIdx];
             const { width, height } = page.getSize();
+            const resRef = page.node.get(PDFName.of('Resources'));
+            const fontMap = resRef ? buildFontMap(pdfDoc.context.lookup(resRef)) : new Map();
+            for (const [k, v] of fontMap.entries()) {
+                if (!globalFontMap.has(k)) globalFontMap.set(k, v);
+            }
             const contentsRef = page.node.get(PDFName.of('Contents'));
             if (!contentsRef) continue;
 
@@ -1121,15 +1376,18 @@ const WatermarkRemoverTool = () => {
             for (const sRef of streamRefs) {
                 const stream = pdfDoc.context.lookup(sRef);
                 if (stream instanceof PDFRawStream) {
-                    processStream(stream, pIdx, width, height, false);
+                    processStream(stream, pIdx, width, height, false, fontMap);
                 }
             }
         }
 
-        // 6. Scrub all Form XObjects
+        // 6. Scrub all Form XObjects (inheriting globalFontMap as fallback)
         for (const [, obj] of pdfDoc.context.enumerateIndirectObjects()) {
             if (obj instanceof PDFRawStream && obj.dict.get(PDFName.of('Subtype')) === PDFName.of('Form')) {
-                processStream(obj, 0, 1000, 1000, true);
+                const resRef = obj.dict.get(PDFName.of('Resources'));
+                const localFontMap = resRef ? buildFontMap(pdfDoc.context.lookup(resRef)) : new Map();
+                const mergedFontMap = new Map([...globalFontMap, ...localFontMap]);
+                processStream(obj, 0, 1000, 1000, true, mergedFontMap);
             }
         }
     };
