@@ -84,7 +84,29 @@ const tokenizeStream = (s) => {
             tokens.push({ type: 'name', raw: s.slice(start, i) });
         } else {
             while (i < len && !/[\x00\t\n\x0c\r ()\[\]{}<>\/%]/.test(s[i])) i++;
-            tokens.push({ type: 'tok', raw: s.slice(start, i) });
+            const tokRaw = s.slice(start, i);
+            if (tokRaw === 'BI') {
+                // Scan inline image (BI ... ID <binary> EI) as a single token
+                let scan = i;
+                while (scan < len) {
+                    if (s[scan] === 'I' && s[scan + 1] === 'D' && (scan === 0 || /[\x00\t\n\x0c\r ]/.test(s[scan - 1])) && /[\x00\t\n\x0c\r ]/.test(s[scan + 2] || '')) {
+                        scan += 3; // skip 'ID' + 1 whitespace byte
+                        while (scan < len) {
+                            if (/[\x00\t\n\x0c\r ]/.test(s[scan]) && s[scan + 1] === 'E' && s[scan + 2] === 'I' && (scan + 3 >= len || /[\x00\t\n\x0c\r ]/.test(s[scan + 3]))) {
+                                scan += 3;
+                                break;
+                            }
+                            scan++;
+                        }
+                        break;
+                    }
+                    scan++;
+                }
+                i = scan;
+                tokens.push({ type: 'inline_img', raw: s.slice(start, i) });
+            } else {
+                tokens.push({ type: 'tok', raw: tokRaw });
+            }
         }
         if (i === start) i++; // guarantee progress
     }
@@ -206,13 +228,113 @@ const decompressStream = (stream) => {
     }
 };
 
-// Safe stream recompressor & updater
+// Safe stream recompressor & updater (preserves Latin-1 byte values)
 const compressAndSetStream = (stream, newText, pdfDoc) => {
-    const enc = new TextEncoder().encode(newText);
+    const enc = new Uint8Array(newText.length);
+    for (let i = 0; i < newText.length; i++) {
+        enc[i] = newText.charCodeAt(i) & 0xff;
+    }
     const newStream = pdfDoc.context.flateStream(enc);
     stream.contents = newStream.contents;
     stream.dict.set(PDFName.of('Length'), PDFNumber.of(newStream.contents.length));
     stream.dict.set(PDFName.of('Filter'), PDFName.of('FlateDecode'));
+};
+
+const multiplyMatrix = (m1, m2) => [
+    m1[0] * m2[0] + m1[1] * m2[2],
+    m1[0] * m2[1] + m1[1] * m2[3],
+    m1[2] * m2[0] + m1[3] * m2[2],
+    m1[2] * m2[1] + m1[3] * m2[3],
+    m1[4] * m2[0] + m1[5] * m2[2] + m2[4],
+    m1[4] * m2[1] + m1[5] * m2[3] + m2[5],
+];
+
+const transformPoint = (m, x, y) => [
+    m[0] * x + m[2] * y + m[4],
+    m[1] * x + m[3] * y + m[5],
+];
+
+const isMatrixAngled = (m) => {
+    if (!m || m.length < 6) return false;
+    const [a, b, c, d] = m;
+    const len1 = Math.hypot(a, b);
+    const len2 = Math.hypot(c, d);
+    if (len1 < 1e-6 || len2 < 1e-6) return false;
+    const sin1 = Math.abs(b) / len1;
+    const sin2 = Math.abs(c) / len2;
+    const angleDeg = Math.abs(Math.atan2(b, a) * 180 / Math.PI);
+    return angleDeg >= 12 && angleDeg <= 168 && sin1 > 0.2 && sin2 > 0.2;
+};
+
+const isLightGrayColor = (op, nums) => {
+    if (!nums || nums.length === 0) return false;
+    if ((op === 'g' || op === 'G') && nums.length >= 1) {
+        return nums[0] >= 0.55 && nums[0] <= 0.97;
+    }
+    if ((op === 'rg' || op === 'RG') && nums.length >= 3) {
+        const [r, g, b] = nums;
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        if (min > 0.98 && max > 0.98) return false; // preserve pure white
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        return (min >= 0.55 && max <= 0.97 && (max - min) < 0.08) || (lum >= 0.74 && min >= 0.55);
+    }
+    if ((op === 'k' || op === 'K') && nums.length >= 4) {
+        const [c, m, y, k] = nums;
+        const sum = c + m + y + k;
+        if (sum < 0.02) return false; // preserve pure white
+        return (c < 0.08 && m < 0.08 && y < 0.08 && k >= 0.04 && k <= 0.45) || (c <= 0.45 && m <= 0.45 && y <= 0.45 && k <= 0.35 && sum <= 0.65);
+    }
+    if (op === 'sc' || op === 'SC' || op === 'scn' || op === 'SCN') {
+        if (nums.length === 1) return nums[0] >= 0.55 && nums[0] <= 0.97;
+        if (nums.length === 3) {
+            const [r, g, b] = nums;
+            const max = Math.max(r, g, b);
+            const min = Math.min(r, g, b);
+            if (min > 0.98 && max > 0.98) return false;
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            return (min >= 0.55 && max <= 0.97 && (max - min) < 0.08) || (lum >= 0.74 && min >= 0.55);
+        }
+        if (nums.length === 4) {
+            const [c, m, y, k] = nums;
+            const sum = c + m + y + k;
+            if (sum < 0.02) return false;
+            return (c < 0.08 && m < 0.08 && y < 0.08 && k >= 0.04 && k <= 0.45) || (c <= 0.45 && m <= 0.45 && y <= 0.45 && k <= 0.35 && sum <= 0.65);
+        }
+    }
+    return false;
+};
+
+const pointInBoxes = (px, py, pageWidth, pageHeight, boxes) => {
+    if (!pageWidth || !pageHeight) return false;
+    for (const box of boxes) {
+        const bX0 = box.x * pageWidth;
+        const bX1 = (box.x + box.w) * pageWidth;
+        const bY0 = pageHeight - (box.y + box.h) * pageHeight;
+        const bY1 = pageHeight - box.y * pageHeight;
+        if (px >= bX0 && px <= bX1 && py >= bY0 && py <= bY1) return true;
+    }
+    return false;
+};
+
+const pathOverlapsBoxes = (points, matrix, pageWidth, pageHeight, boxes) => {
+    if (!points.length || !pageWidth || !pageHeight) return false;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < points.length; i += 2) {
+        const [tx, ty] = transformPoint(matrix, points[i], points[i + 1]);
+        if (tx < minX) minX = tx;
+        if (tx > maxX) maxX = tx;
+        if (ty < minY) minY = ty;
+        if (ty > maxY) maxY = ty;
+    }
+    for (const box of boxes) {
+        const bX0 = box.x * pageWidth;
+        const bX1 = (box.x + box.w) * pageWidth;
+        const bY0 = pageHeight - (box.y + box.h) * pageHeight;
+        const bY1 = pageHeight - box.y * pageHeight;
+        if (maxX >= bX0 && minX <= bX1 && maxY >= bY0 && minY <= bY1) return true;
+    }
+    return false;
 };
 
 const getPreviousNumbers = (tokens, curIdx, count) => {
@@ -270,6 +392,7 @@ const WatermarkRemoverTool = () => {
     // Stubborn Watermark Filter Toggles (Dpdf parity)
     const [removeAngledText, setRemoveAngledText] = useState(true);
     const [removeTransparentLayers, setRemoveTransparentLayers] = useState(true);
+    const [removeLightGrayWatermarks, setRemoveLightGrayWatermarks] = useState(true);
     const [removeMarkedContent, setRemoveMarkedContent] = useState(true);
     const [removeAnnots, setRemoveAnnots] = useState(true);
     const [isUltraMode, setIsUltraMode] = useState(false); // OpenCV Inpainting for Scanned PDFs
@@ -337,21 +460,34 @@ const WatermarkRemoverTool = () => {
 
             const transparentGS = new Set();
             const objectUsage = new Map();
+            const nameUsage = new Map();
+            const sigUsage = new Map();
             let totalAnnotations = 0;
 
-            // 1. Inspect Resources: ExtGState transparency & XObjects
-            for (let i = 0; i < pages.length; i++) {
-                const page = pages[i];
-                const annots = pdfDoc.context.lookup(page.node.get(PDFName.of('Annots')));
-                if (annots instanceof PDFArray) totalAnnotations += annots.size();
+            const getXObjectSignature = (ref) => {
+                const obj = pdfDoc.context.lookup(ref);
+                if (!(obj instanceof PDFRawStream)) return null;
+                const subtype = obj.dict.get(PDFName.of('Subtype'));
+                const len = obj.contents ? obj.contents.length : 0;
+                if (subtype === PDFName.of('Image')) {
+                    const w = obj.dict.get(PDFName.of('Width'));
+                    const h = obj.dict.get(PDFName.of('Height'));
+                    const wVal = w instanceof PDFNumber ? w.asNumber() : 0;
+                    const hVal = h instanceof PDFNumber ? h.asNumber() : 0;
+                    return `img:${wVal}x${hVal}:${len}`;
+                }
+                if (subtype === PDFName.of('Form')) {
+                    const bbox = obj.dict.get(PDFName.of('BBox'));
+                    return `form:${bbox ? bbox.toString() : ''}:${len}`;
+                }
+                return null;
+            };
 
-                const resRef = page.node.get(PDFName.of('Resources'));
-                if (!resRef) continue;
-                const res = pdfDoc.context.lookup(resRef);
-                if (!res || typeof res.get !== 'function') continue;
+            const inspectResources = (resObj) => {
+                if (!resObj || typeof resObj.get !== 'function') return;
 
                 // Transparent ExtGState scanner
-                const egRef = res.get(PDFName.of('ExtGState'));
+                const egRef = resObj.get(PDFName.of('ExtGState'));
                 if (egRef) {
                     const egDict = pdfDoc.context.lookup(egRef);
                     if (egDict && typeof egDict.entries === 'function') {
@@ -362,7 +498,7 @@ const WatermarkRemoverTool = () => {
                                 const CA = dict.get(PDFName.of('CA'));
                                 const caVal = ca instanceof PDFNumber ? ca.asNumber() : null;
                                 const CAVal = CA instanceof PDFNumber ? CA.asNumber() : null;
-                                if ((caVal !== null && caVal < 0.88) || (CAVal !== null && CAVal < 0.88)) {
+                                if ((caVal !== null && caVal < 0.90) || (CAVal !== null && CAVal < 0.90)) {
                                     const nameStr = k instanceof PDFName ? k.decodeText() : k.toString();
                                     transparentGS.add(nameStr);
                                 }
@@ -372,7 +508,7 @@ const WatermarkRemoverTool = () => {
                 }
 
                 // XObject scanner
-                const xobjRef = res.get(PDFName.of('XObject'));
+                const xobjRef = resObj.get(PDFName.of('XObject'));
                 if (xobjRef) {
                     const xobjDict = pdfDoc.context.lookup(xobjRef);
                     if (xobjDict && typeof xobjDict.entries === 'function') {
@@ -383,8 +519,43 @@ const WatermarkRemoverTool = () => {
                                 objectUsage.set(refStr, { name: nameStr, count: 0, type: 'XObject' });
                             }
                             objectUsage.get(refStr).count++;
+
+                            if (!nameUsage.has(nameStr)) {
+                                nameUsage.set(nameStr, { count: 0, refs: new Set() });
+                            }
+                            const nRec = nameUsage.get(nameStr);
+                            nRec.count++;
+                            nRec.refs.add(refStr);
+
+                            const sig = getXObjectSignature(ref);
+                            if (sig) {
+                                if (!sigUsage.has(sig)) {
+                                    sigUsage.set(sig, { name: nameStr, count: 0, refs: new Set() });
+                                }
+                                const sRec = sigUsage.get(sig);
+                                sRec.count++;
+                                sRec.refs.add(refStr);
+                            }
                         }
                     }
+                }
+            };
+
+            // 1. Inspect Resources: ExtGState transparency & XObjects (pages + Form XObjects)
+            for (let i = 0; i < pages.length; i++) {
+                const page = pages[i];
+                const annots = pdfDoc.context.lookup(page.node.get(PDFName.of('Annots')));
+                if (annots instanceof PDFArray) totalAnnotations += annots.size();
+
+                const resRef = page.node.get(PDFName.of('Resources'));
+                if (!resRef) continue;
+                inspectResources(pdfDoc.context.lookup(resRef));
+            }
+
+            for (const [, obj] of pdfDoc.context.enumerateIndirectObjects()) {
+                if (obj instanceof PDFRawStream && obj.dict.get(PDFName.of('Subtype')) === PDFName.of('Form')) {
+                    const resRef = obj.dict.get(PDFName.of('Resources'));
+                    if (resRef) inspectResources(pdfDoc.context.lookup(resRef));
                 }
             }
 
@@ -402,19 +573,25 @@ const WatermarkRemoverTool = () => {
                     const page = await proxy.getPage(pNum);
                     const content = await page.getTextContent();
                     const pageStrings = new Set();
+                    let angledBuffer = '';
 
                     for (const item of content.items) {
                         const s = item.str.trim();
-                        // Only consider text of length >= 3 to avoid matching math symbols or prepositions
+                        const isTrulyAngled = isMatrixAngled(item.transform);
+                        if (isTrulyAngled && s.length > 0 && s.length < 3) {
+                            angledBuffer += s;
+                        } else {
+                            if (angledBuffer.length >= 3) {
+                                pageStrings.add(`${angledBuffer}|@|angled`);
+                            }
+                            angledBuffer = '';
+                        }
                         if (s.length >= 3) {
-                            const a = item.transform[0];
-                            const b = item.transform[1];
-                            const c = item.transform[2];
-                            const angleDeg = Math.abs(Math.atan2(b, a) * 180 / Math.PI);
-                            // Truly angled/diagonal watermark check (not italic slant where b=0)
-                            const isTrulyAngled = (angleDeg >= 18 && angleDeg <= 162) && Math.abs(b) > 0.25;
                             pageStrings.add(`${s}|@|${isTrulyAngled ? 'angled' : 'straight'}`);
                         }
+                    }
+                    if (angledBuffer.length >= 3) {
+                        pageStrings.add(`${angledBuffer}|@|angled`);
                     }
 
                     for (const entry of pageStrings) {
@@ -444,14 +621,27 @@ const WatermarkRemoverTool = () => {
 
             setDetectedText(potentialTextWatermarks);
 
-            const potentialObjects = Array.from(objectUsage.entries())
-                .filter(([_, data]) => data.count > 1 || (pages.length === 1 && data.count === 1) || /wm|watermark|draft|stamp/i.test(data.name))
-                .map(([ref, data]) => ({
-                    id: ref,
-                    name: data.name,
-                    count: data.count,
-                    type: data.type
-                }));
+            const potentialObjectsMap = new Map();
+            for (const [ref, data] of objectUsage.entries()) {
+                if (data.count > 1 || (pages.length === 1 && data.count === 1) || /wm|watermark|draft|stamp/i.test(data.name)) {
+                    potentialObjectsMap.set(ref, { id: ref, name: data.name, count: data.count, type: data.type });
+                }
+            }
+            // Also include XObjects that have unique refs per page but share the same resource name across pages
+            for (const [nameStr, nRec] of nameUsage.entries()) {
+                if (nRec.count > 1 && nRec.refs.size > 1) {
+                    const key = `name:${nameStr}`;
+                    potentialObjectsMap.set(key, { id: key, name: nameStr, count: nRec.count, type: 'XObject' });
+                }
+            }
+            // Also include XObjects that have unique refs AND unique names per page but identical content signature
+            for (const [sig, sRec] of sigUsage.entries()) {
+                if (sRec.count > 1 && sRec.refs.size > 1) {
+                    const key = `sig:${sig}`;
+                    potentialObjectsMap.set(key, { id: key, name: `${sRec.name} (repeating)`, count: sRec.count, type: 'XObject', sig });
+                }
+            }
+            const potentialObjects = Array.from(potentialObjectsMap.values());
 
             setDetectedObjects(potentialObjects);
             setHasAnnotations(totalAnnotations > 0);
@@ -541,17 +731,14 @@ const WatermarkRemoverTool = () => {
     const executeWatermarkRemovalOnDoc = async (pdfDoc, isSinglePreview = false) => {
         const pages = pdfDoc.getPages();
 
-        // 1. Gather all transparent ExtGStates
+        // 1. Gather all transparent ExtGStates (pages + Form XObjects)
         const transparentGS = new Set(detectedTransparentGS);
-        for (const page of pages) {
-            const resRef = page.node.get(PDFName.of('Resources'));
-            if (!resRef) continue;
-            const res = pdfDoc.context.lookup(resRef);
-            if (!res || typeof res.get !== 'function') continue;
-            const egRef = res.get(PDFName.of('ExtGState'));
-            if (!egRef) continue;
+        const collectTransparentGS = (resObj) => {
+            if (!resObj || typeof resObj.get !== 'function') return;
+            const egRef = resObj.get(PDFName.of('ExtGState'));
+            if (!egRef) return;
             const egDict = pdfDoc.context.lookup(egRef);
-            if (!egDict || typeof egDict.entries !== 'function') continue;
+            if (!egDict || typeof egDict.entries !== 'function') return;
             for (const [k, v] of egDict.entries()) {
                 const dict = pdfDoc.context.lookup(v);
                 if (dict && typeof dict.get === 'function') {
@@ -559,36 +746,92 @@ const WatermarkRemoverTool = () => {
                     const CA = dict.get(PDFName.of('CA'));
                     const caVal = ca instanceof PDFNumber ? ca.asNumber() : null;
                     const CAVal = CA instanceof PDFNumber ? CA.asNumber() : null;
-                    if ((caVal !== null && caVal < 0.88) || (CAVal !== null && CAVal < 0.88)) {
+                    if ((caVal !== null && caVal < 0.90) || (CAVal !== null && CAVal < 0.90)) {
                         const nameStr = k instanceof PDFName ? k.decodeText() : k.toString();
                         transparentGS.add(nameStr);
                     }
                 }
             }
+        };
+        for (const page of pages) {
+            const resRef = page.node.get(PDFName.of('Resources'));
+            if (resRef) collectTransparentGS(pdfDoc.context.lookup(resRef));
+        }
+        for (const [, obj] of pdfDoc.context.enumerateIndirectObjects()) {
+            if (obj instanceof PDFRawStream && obj.dict.get(PDFName.of('Subtype')) === PDFName.of('Form')) {
+                const resRef = obj.dict.get(PDFName.of('Resources'));
+                if (resRef) collectTransparentGS(pdfDoc.context.lookup(resRef));
+            }
         }
 
         // 2. Identify XObjects to remove
+        const selectedObjectNames = new Set();
+        const selectedObjectSigs = new Set();
+        for (const obj of detectedObjects) {
+            if (selectedObjects.has(obj.id)) {
+                selectedObjectNames.add(obj.name);
+                if (obj.sig) selectedObjectSigs.add(obj.sig);
+            }
+        }
+        for (const id of selectedObjects) {
+            if (typeof id === 'string' && id.startsWith('sig:')) {
+                selectedObjectSigs.add(id.slice(4));
+            }
+        }
+
+        const getObjSig = (ref) => {
+            const obj = pdfDoc.context.lookup(ref);
+            if (!(obj instanceof PDFRawStream)) return null;
+            const subtype = obj.dict.get(PDFName.of('Subtype'));
+            const len = obj.contents ? obj.contents.length : 0;
+            if (subtype === PDFName.of('Image')) {
+                const w = obj.dict.get(PDFName.of('Width'));
+                const h = obj.dict.get(PDFName.of('Height'));
+                return `img:${w instanceof PDFNumber ? w.asNumber() : 0}x${h instanceof PDFNumber ? h.asNumber() : 0}:${len}`;
+            }
+            if (subtype === PDFName.of('Form')) {
+                const bbox = obj.dict.get(PDFName.of('BBox'));
+                return `form:${bbox ? bbox.toString() : ''}:${len}`;
+            }
+            return null;
+        };
+
         const xDoNamesToRemove = new Set();
-        for (const page of pages) {
-            const resRef = page.node.get(PDFName.of('Resources'));
-            if (!resRef) continue;
-            const res = pdfDoc.context.lookup(resRef);
-            if (!res || typeof res.get !== 'function') continue;
-            const xobjRef = res.get(PDFName.of('XObject'));
-            if (!xobjRef) continue;
+        const stripXObjectsFromRes = (resObj) => {
+            if (!resObj || typeof resObj.get !== 'function') return;
+            const xobjRef = resObj.get(PDFName.of('XObject'));
+            if (!xobjRef) return;
             const xobjDict = pdfDoc.context.lookup(xobjRef);
-            if (!xobjDict || typeof xobjDict.entries !== 'function') continue;
+            if (!xobjDict || typeof xobjDict.entries !== 'function') return;
 
             const toDelete = [];
             for (const [name, ref] of xobjDict.entries()) {
                 const refStr = ref.toString();
                 const nameStr = name instanceof PDFName ? name.decodeText() : name.toString();
-                if (selectedObjects.has(refStr) || selectedObjects.has(nameStr) || /wm|watermark|draft|copy|stamp/i.test(nameStr)) {
+                const sig = selectedObjectSigs.size > 0 ? getObjSig(ref) : null;
+                if (
+                    selectedObjects.has(refStr) ||
+                    selectedObjects.has(nameStr) ||
+                    selectedObjects.has(`name:${nameStr}`) ||
+                    selectedObjectNames.has(nameStr) ||
+                    (sig && selectedObjectSigs.has(sig)) ||
+                    /wm|watermark|draft|copy|stamp/i.test(nameStr)
+                ) {
                     xDoNamesToRemove.add(nameStr);
                     toDelete.push(name);
                 }
             }
             for (const name of toDelete) xobjDict.delete(name);
+        };
+        for (const page of pages) {
+            const resRef = page.node.get(PDFName.of('Resources'));
+            if (resRef) stripXObjectsFromRes(pdfDoc.context.lookup(resRef));
+        }
+        for (const [, obj] of pdfDoc.context.enumerateIndirectObjects()) {
+            if (obj instanceof PDFRawStream && obj.dict.get(PDFName.of('Subtype')) === PDFName.of('Form')) {
+                const resRef = obj.dict.get(PDFName.of('Resources'));
+                if (resRef) stripXObjectsFromRes(pdfDoc.context.lookup(resRef));
+            }
         }
 
         // 3. Remove Metadata & Annotations
@@ -605,7 +848,7 @@ const WatermarkRemoverTool = () => {
         if (targetText.trim()) targetKeywords.push(targetText.trim());
 
         // Process a raw stream
-        const processStream = (stream, pageIndex, pageWidth, pageHeight) => {
+        const processStream = (stream, pageIndex, pageWidth, pageHeight, isFormXObject = false) => {
             try {
                 const rawContent = decompressStream(stream);
                 const tokens = tokenizeStream(rawContent);
@@ -614,22 +857,64 @@ const WatermarkRemoverTool = () => {
                 const stateStack = [];
                 let curState = {
                     isTransparent: false,
-                    isAngled: false,
+                    isCtmAngled: false,
+                    isTmAngled: false,
+                    fillIsLightGray: false,
+                    strokeIsLightGray: false,
                     inText: false,
-                    inMarkedWatermark: false,
+                    markedStack: [],
                     font: null,
                     matrix: [1, 0, 0, 1, 0, 0],
                     textMatrix: [1, 0, 0, 1, 0, 0]
                 };
 
+                // Current path tracking for vector-path / outlined-glyph watermarks
+                let pathPoints = [];
+                let hasCurves = false;
+                let isRectOnly = false;
+                let pathSegCount = 0;
+
+                // Track consecutive Tj/TJ tokens within BT..ET for split-character watermarks
+                let btTextBuffer = [];
+
+                const resetPath = () => {
+                    pathPoints = [];
+                    hasCurves = false;
+                    isRectOnly = false;
+                    pathSegCount = 0;
+                };
+
+                const isInMarkedWatermark = () => curState.markedStack.some(Boolean);
+                const isCurrentlyAngled = () =>
+                    curState.isCtmAngled ||
+                    curState.isTmAngled ||
+                    isMatrixAngled(multiplyMatrix(curState.textMatrix, curState.matrix));
+
                 // Relevant user-drawn bounding boxes for this page
-                const relevantBoxes = customBoxes.filter(b => b.applyToAll || b.page === (pageIndex + 1));
+                const relevantBoxes = !isFormXObject
+                    ? customBoxes.filter(b => b.applyToAll || b.page === (pageIndex + 1))
+                    : [];
 
                 for (let idx = 0; idx < tokens.length; idx++) {
                     const t = tokens[idx];
-                    if (t.type === 'tok') {
+                    if (t.type === 'inline_img') {
+                        const inBox = relevantBoxes.length > 0 &&
+                            pathOverlapsBoxes([0, 0, 1, 0, 0, 1, 1, 1], curState.matrix, pageWidth, pageHeight, relevantBoxes);
+                        if ((removeTransparentLayers && curState.isTransparent) ||
+                            (removeAngledText && curState.isCtmAngled) ||
+                            (removeMarkedContent && isInMarkedWatermark()) ||
+                            inBox) {
+                            tokens[idx].raw = '';
+                            modified = true;
+                        }
+                    } else if (t.type === 'tok') {
                         if (t.raw === 'q') {
-                            stateStack.push({ ...curState });
+                            stateStack.push({
+                                ...curState,
+                                matrix: [...curState.matrix],
+                                textMatrix: [...curState.textMatrix],
+                                markedStack: [...curState.markedStack]
+                            });
                         } else if (t.raw === 'Q') {
                             if (stateStack.length > 0) curState = stateStack.pop();
                         } else if (t.raw === 'gs') {
@@ -642,51 +927,131 @@ const WatermarkRemoverTool = () => {
                         } else if (t.raw === 'cm') {
                             const nums = getPreviousNumbers(tokens, idx, 6);
                             if (nums.length === 6) {
-                                curState.matrix = nums;
-                                const a = nums[0], b = nums[1], c = nums[2];
-                                const angleDeg = Math.abs(Math.atan2(b, a) * 180 / Math.PI);
-                                // True diagonal rotation check (b and c must be non-zero and angle between 18 and 162)
-                                curState.isAngled = (angleDeg >= 18 && angleDeg <= 162) && Math.abs(b) > 0.25 && Math.abs(c) > 0.25;
+                                curState.matrix = multiplyMatrix(nums, curState.matrix);
+                                curState.isCtmAngled = isMatrixAngled(curState.matrix);
                             }
+                        } else if (['g', 'rg', 'k', 'sc', 'scn'].includes(t.raw)) {
+                            const count = (t.raw === 'g') ? 1 : (t.raw === 'rg') ? 3 : (t.raw === 'k') ? 4 : 4;
+                            const nums = getPreviousNumbers(tokens, idx, count);
+                            curState.fillIsLightGray = isLightGrayColor(t.raw, nums);
+                        } else if (['G', 'RG', 'K', 'SC', 'SCN'].includes(t.raw)) {
+                            const count = (t.raw === 'G') ? 1 : (t.raw === 'RG') ? 3 : (t.raw === 'K') ? 4 : 4;
+                            const nums = getPreviousNumbers(tokens, idx, count);
+                            curState.strokeIsLightGray = isLightGrayColor(t.raw, nums);
                         } else if (t.raw === 'BT') {
                             curState.inText = true;
                             curState.textMatrix = [1, 0, 0, 1, 0, 0];
-                            curState.isAngled = false;
+                            curState.isTmAngled = false;
+                            btTextBuffer = [];
                         } else if (t.raw === 'ET') {
+                            if (btTextBuffer.length > 1 && targetKeywords.length > 0) {
+                                const combined = btTextBuffer.map(b => b.str).join('');
+                                if (isWatermarkMatch(combined, targetKeywords)) {
+                                    for (const entry of btTextBuffer) {
+                                        tokens[entry.argIdx].raw = entry.op === 'TJ' ? '[]' : '()';
+                                    }
+                                    modified = true;
+                                }
+                            }
                             curState.inText = false;
-                            curState.isAngled = false;
+                            curState.isTmAngled = false;
+                            btTextBuffer = [];
                         } else if (t.raw === 'Tf') {
                             let p = idx - 1;
                             while (p >= 0 && (tokens[p].type === 'ws' || !isNaN(tokens[p].raw))) p--;
                             if (p >= 0 && tokens[p].raw.startsWith('/')) {
                                 curState.font = tokens[p].raw.replace(/^\//, '');
                             }
+                        } else if (t.raw === 'Td' || t.raw === 'TD') {
+                            const nums = getPreviousNumbers(tokens, idx, 2);
+                            if (nums.length === 2) {
+                                curState.textMatrix = multiplyMatrix([1, 0, 0, 1, nums[0], nums[1]], curState.textMatrix);
+                            }
                         } else if (t.raw === 'Tm') {
                             const nums = getPreviousNumbers(tokens, idx, 6);
                             if (nums.length === 6) {
                                 curState.textMatrix = nums;
-                                const a = nums[0], b = nums[1], c = nums[2];
-                                const angleDeg = Math.abs(Math.atan2(b, a) * 180 / Math.PI);
-                                // Recalculate isAngled for every Tm so it resets when text is horizontal!
-                                curState.isAngled = (angleDeg >= 18 && angleDeg <= 162) && Math.abs(b) > 0.25 && Math.abs(c) > 0.25;
+                                curState.isTmAngled = isMatrixAngled(nums);
                             }
-                        } else if (t.raw === 'BDC' || t.raw === 'BMC') {
+                        } else if (t.raw === 'BMC') {
                             let p = idx - 1;
                             while (p >= 0 && tokens[p].type === 'ws') p--;
-                            if (p >= 0 && /^\/(Watermark|Artifact)/i.test(tokens[p].raw)) {
-                                curState.inMarkedWatermark = true;
+                            const isWm = p >= 0 && /^\/Watermark/i.test(tokens[p].raw);
+                            curState.markedStack.push(isWm);
+                        } else if (t.raw === 'BDC') {
+                            let p = idx - 1;
+                            while (p >= 0 && tokens[p].type === 'ws') p--;
+                            let dictHasWm = false;
+                            if (p >= 0 && tokens[p].type === 'dict_close') {
+                                let depth = 1;
+                                p--;
+                                while (p >= 0 && depth > 0) {
+                                    if (tokens[p].type === 'dict_close') depth++;
+                                    else if (tokens[p].type === 'dict_open') depth--;
+                                    else if (/^\/Watermark$/i.test(tokens[p].raw)) dictHasWm = true;
+                                    p--;
+                                }
+                                while (p >= 0 && tokens[p].type === 'ws') p--;
                             }
+                            const tagIsWm = p >= 0 && /^\/Watermark/i.test(tokens[p].raw);
+                            const tagIsArtifactWm = p >= 0 && /^\/Artifact/i.test(tokens[p].raw) && dictHasWm;
+                            curState.markedStack.push(tagIsWm || tagIsArtifactWm || dictHasWm);
                         } else if (t.raw === 'EMC') {
-                            curState.inMarkedWatermark = false;
+                            if (curState.markedStack.length > 0) curState.markedStack.pop();
+                        } else if (t.raw === 'm' || t.raw === 'l') {
+                            const nums = getPreviousNumbers(tokens, idx, 2);
+                            if (nums.length === 2) pathPoints.push(nums[0], nums[1]);
+                            isRectOnly = false;
+                            pathSegCount++;
+                        } else if (t.raw === 'c') {
+                            const nums = getPreviousNumbers(tokens, idx, 6);
+                            if (nums.length === 6) pathPoints.push(...nums);
+                            hasCurves = true;
+                            isRectOnly = false;
+                            pathSegCount++;
+                        } else if (t.raw === 'v' || t.raw === 'y') {
+                            const nums = getPreviousNumbers(tokens, idx, 4);
+                            if (nums.length === 4) pathPoints.push(...nums);
+                            hasCurves = true;
+                            isRectOnly = false;
+                            pathSegCount++;
+                        } else if (t.raw === 're') {
+                            const nums = getPreviousNumbers(tokens, idx, 4);
+                            if (nums.length === 4) {
+                                pathPoints.push(nums[0], nums[1], nums[0] + nums[2], nums[1] + nums[3]);
+                            }
+                            isRectOnly = (pathSegCount === 0);
+                            pathSegCount++;
+                        } else if (t.raw === 'h') {
+                            pathSegCount++;
+                        } else if (['f', 'F', 'f*', 'B', 'B*', 'b', 'b*', 'S', 's'].includes(t.raw)) {
+                            const isFillOp = ['f', 'F', 'f*', 'B', 'B*', 'b', 'b*'].includes(t.raw);
+                            const isVectorWatermark =
+                                (removeMarkedContent && isInMarkedWatermark()) ||
+                                (removeTransparentLayers && curState.isTransparent) ||
+                                (removeAngledText && curState.isCtmAngled && !isRectOnly) ||
+                                (removeLightGrayWatermarks && isFillOp && curState.fillIsLightGray && !isRectOnly && (hasCurves || pathSegCount >= 4)) ||
+                                (relevantBoxes.length > 0 && pathOverlapsBoxes(pathPoints, curState.matrix, pageWidth, pageHeight, relevantBoxes));
+
+                            if (isVectorWatermark) {
+                                tokens[idx].raw = 'n';
+                                modified = true;
+                            }
+                            resetPath();
+                        } else if (t.raw === 'n') {
+                            resetPath();
                         } else if (t.raw === 'Do') {
                             let p = idx - 1;
                             while (p >= 0 && tokens[p].type === 'ws') p--;
                             if (p >= 0 && (tokens[p].type === 'name' || tokens[p].raw.startsWith('/'))) {
                                 const xName = tokens[p].raw.replace(/^\//, '');
+                                const inBox = relevantBoxes.length > 0 &&
+                                    pathOverlapsBoxes([0, 0, 1, 0, 0, 1, 1, 1], curState.matrix, pageWidth, pageHeight, relevantBoxes);
                                 if (xDoNamesToRemove.has(xName) ||
                                     (removeTransparentLayers && curState.isTransparent) ||
-                                    (removeAngledText && curState.isAngled) ||
-                                    (removeMarkedContent && curState.inMarkedWatermark)) {
+                                    (removeAngledText && curState.isCtmAngled) ||
+                                    (removeMarkedContent && isInMarkedWatermark()) ||
+                                    inBox) {
                                     tokens[p].raw = '';
                                     tokens[idx].raw = '';
                                     modified = true;
@@ -701,30 +1066,25 @@ const WatermarkRemoverTool = () => {
                             const decodedStr = decodePdfToken(rawArg);
 
                             // Condition 1: Rotated diagonal watermark text (e.g. 45 deg VTUSYNC.IN)
-                            if (removeAngledText && curState.isAngled) isTarget = true;
+                            if (removeAngledText && isCurrentlyAngled()) isTarget = true;
 
                             // Condition 2: Text under transparent ExtGState overlay
                             if (removeTransparentLayers && curState.isTransparent) isTarget = true;
 
                             // Condition 3: Marked content watermark (/Watermark, /Artifact)
-                            if (removeMarkedContent && curState.inMarkedWatermark) isTarget = true;
+                            if (removeMarkedContent && isInMarkedWatermark()) isTarget = true;
 
-                            // Condition 4: Text string match against watermark patterns
+                            // Condition 4: Light-gray watermark text
+                            if (removeLightGrayWatermarks && curState.fillIsLightGray) isTarget = true;
+
+                            // Condition 5: Text string match against watermark patterns
                             if (isWatermarkMatch(decodedStr, targetKeywords)) isTarget = true;
 
-                            // Condition 5: Falls inside user-drawn box
+                            // Condition 6: Falls inside user-drawn box
                             if (relevantBoxes.length > 0 && pageWidth && pageHeight) {
-                                const tx = curState.textMatrix[4] || curState.matrix[4] || 0;
-                                const ty = curState.textMatrix[5] || curState.matrix[5] || 0;
-                                for (const box of relevantBoxes) {
-                                    const bX0 = box.x * pageWidth;
-                                    const bX1 = (box.x + box.w) * pageWidth;
-                                    const bY0 = pageHeight - (box.y + box.h) * pageHeight;
-                                    const bY1 = pageHeight - box.y * pageHeight;
-                                    if (tx >= bX0 && tx <= bX1 && ty >= bY0 && ty <= bY1) {
-                                        isTarget = true;
-                                        break;
-                                    }
+                                const combined = multiplyMatrix(curState.textMatrix, curState.matrix);
+                                if (pointInBoxes(combined[4], combined[5], pageWidth, pageHeight, relevantBoxes)) {
+                                    isTarget = true;
                                 }
                             }
 
@@ -733,10 +1093,10 @@ const WatermarkRemoverTool = () => {
                                     tokens[p].raw = t.raw === 'TJ' ? '[]' : '()';
                                     modified = true;
                                 }
+                            } else if (p >= 0 && curState.inText) {
+                                btTextBuffer.push({ argIdx: p, op: t.raw, str: decodedStr });
                             }
                         }
-                        // NOTE: Vector paths (m, l, c, re, S, f, B) are deliberately PRESERVED
-                        // to ensure underlines, fraction bars, square roots, and table borders are never lost!
                     }
                 }
 
@@ -761,7 +1121,7 @@ const WatermarkRemoverTool = () => {
             for (const sRef of streamRefs) {
                 const stream = pdfDoc.context.lookup(sRef);
                 if (stream instanceof PDFRawStream) {
-                    processStream(stream, pIdx, width, height);
+                    processStream(stream, pIdx, width, height, false);
                 }
             }
         }
@@ -769,7 +1129,7 @@ const WatermarkRemoverTool = () => {
         // 6. Scrub all Form XObjects
         for (const [, obj] of pdfDoc.context.enumerateIndirectObjects()) {
             if (obj instanceof PDFRawStream && obj.dict.get(PDFName.of('Subtype')) === PDFName.of('Form')) {
-                processStream(obj, 0, 1000, 1000);
+                processStream(obj, 0, 1000, 1000, true);
             }
         }
     };
@@ -944,6 +1304,7 @@ const WatermarkRemoverTool = () => {
         setSelectedObjects(allObj);
         setRemoveAngledText(true);
         setRemoveTransparentLayers(true);
+        setRemoveLightGrayWatermarks(true);
         setRemoveMarkedContent(true);
     };
 
@@ -1391,6 +1752,15 @@ const WatermarkRemoverTool = () => {
                                                 onChange={(e) => setRemoveTransparentLayers(e.target.checked)}
                                             />
                                             <span>Remove Low-Opacity / Transparent Overlays</span>
+                                        </label>
+
+                                        <label style={{ fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={removeLightGrayWatermarks}
+                                                onChange={(e) => setRemoveLightGrayWatermarks(e.target.checked)}
+                                            />
+                                            <span>Remove Light-Gray Vector & Text Watermarks</span>
                                         </label>
 
                                         <label style={{ fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
