@@ -149,6 +149,15 @@ export const RemoveWatermarkIcon = ({ size = 48, className = "" }) => (
   </svg>
 );
 
+export const ReplaceWatermarkIcon = ({ size = 48, className = "" }) => (
+  <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true">
+    <path d="M 10 3.5 H 34 L 42 11.5 V 40.5 Q 42 44.5 38 44.5 H 10 Q 6 44.5 6 40.5 V 7.5 Q 6 3.5 10 3.5 Z" fill="rgb(111, 217, 220)" />
+    <path d="M 34 3.5 V 9.5 Q 34 11.5 36 11.5 H 42 Z" fill="#FFFFFF" opacity="0.45" />
+    <path d="M 6 27 L 42 14" stroke="#0FC0C5" strokeWidth="2.2" strokeDasharray="3.5 3" strokeLinecap="round" />
+    <path d="M 6 32 L 6 40 L 42 27 L 42 19 Z" fill="#0FC0C5" />
+  </svg>
+);
+
 export const CropPdfIcon = ({ size = 48, className = "" }) => (
   <svg width={size} height={size} viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true">
     <path d="M 10 3.5 H 34 L 42 11.5 V 40.5 Q 42 44.5 38 44.5 H 10 Q 6 44.5 6 40.5 V 7.5 Q 6 3.5 10 3.5 Z" fill="rgb(184, 161, 251)" />

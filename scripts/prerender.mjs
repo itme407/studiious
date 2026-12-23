@@ -27,6 +27,7 @@ const tools = [
   { path: '/crop-pdf', key: 'crop', name: 'Crop PDF', desc: 'Crop PDF margins, change PDF page size.', kw: 'crop PDF, trim PDF margins, change page size PDF, crop PDF online, adjust PDF view' },
   { path: '/edit-pdf', key: 'editor', name: 'Edit PDF', desc: 'Add text, images, shapes or freehand annotations to a PDF document.', kw: 'edit PDF online, free PDF editor, write on PDF, annotate PDF, add text to PDF' },
   { path: '/remove-watermark', key: 'remover_tool', name: 'Remove Watermark', desc: 'True watermark removal: identifies and deletes recurring objects from PDF data.', kw: 'remove watermark from PDF, watermark remover online, clean PDF watermark, delete PDF objects' },
+  { path: '/replace-watermark', key: 'replace_watermark', name: 'Replace Watermark', desc: 'Remove old watermarks and add a new text or image watermark in one step.', kw: 'replace watermark in PDF, remove and add watermark PDF, swap PDF watermark online, clean and re-watermark PDF' },
   { path: '/protect-pdf', key: 'protect', name: 'Protect PDF', desc: 'Encrypt your PDF with a password to prevent unauthorized access.', kw: 'protect PDF, password protect PDF, encrypt PDF, lock PDF document, secure PDF files online' },
   { path: '/redact-pdf', key: 'redact', name: 'Redact PDF', desc: 'Permanently hide and blackout sensitive text and images.', kw: 'redact PDF, black out PDF text, permanently hide PDF info, secure redaction online, GDPR PDF tool' },
 ];

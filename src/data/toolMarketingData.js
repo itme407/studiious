@@ -882,6 +882,51 @@ export const toolMarketingData = {
             ],
             relatedGuide: { path: "/guides/convert-images-and-google-drive-docs-to-pdf", label: "Converting Images & Google Drive Files to PDF" }
         }
+    },
+    'replace_watermark': {
+        title: "Replace PDF Watermark — Remove Old & Add New in One Pass",
+        description: "Strip existing text, vector, or logo watermarks and stamp your new custom text or image watermark onto your PDF in a single workflow.",
+        features: [
+            { icon: Sparkles, title: "2-in-1 Replacement", text: "Clean old watermarks and stamp new branding in one pass" },
+            { icon: Type, title: "Custom Text or Logo", text: "Stamp diagonal text or PNG/JPG logos with full opacity & angle control" },
+            { icon: EyeOff, title: "Deep Stream Scrubbing", text: "Removes rotated text, pastel vectors, repeating XObjects, and header/footer domains" },
+            { icon: Shield, title: "100% Browser Private", text: "All removal and watermarking happens locally on your device" }
+        ],
+        details: [
+            {
+                title: "Swap Branding Instantly",
+                text: "Save time by removing 'DRAFT', third-party domains, or old logos and applying your own watermark without exporting twice.",
+                icon: Layers
+            },
+            {
+                title: "Live Before & After Preview",
+                text: "Inspect the cleaned and re-watermarked page directly on the interactive canvas before downloading the final document.",
+                icon: FileText
+            }
+        ],
+        steps: [
+            { title: "Upload PDF", text: "Select the PDF whose watermark you want to remove and replace." },
+            { title: "Configure Removal & New Stamp", text: "Review auto-detected watermarks in Step 1, then customize your new text or image watermark in Step 2." },
+            { title: "Replace & Download", text: "Preview the result and click Remove Old & Add New Watermark to download your updated PDF." }
+        ],
+        faqs: [
+            { question: "Does this remove the old watermark before adding the new one?", answer: "Yes! It strips the selected/detected old watermark layers first and then stamps your new watermark cleanly in the same pass." },
+            { question: "Can I use an image logo as the replacement watermark?", answer: "Yes. Switch Step 2 to Image mode and upload any PNG or JPG logo with custom scale, opacity, and position." },
+            { question: "Are original text and equations preserved?", answer: "Yes. Text, tables, underlines, and equations stay sharp and selectable." }
+        ],
+        deepDive: {
+            heading: "Replacing PDF Watermarks Without Double-Processing Quality Loss",
+            paragraphs: [
+                "Normally, swapping a watermark on a PDF requires running a watermark remover, saving the file, uploading it to an add-watermark tool, and saving again. Combining both stages in memory executes structural stream scrubbing and new watermark stamping in a single pass.",
+                "You can auto-strip diagonal stamps, translucent overlays, pastel/gray vector watermarks, and repeating domain headers/footers, then immediately stamp your own text or brand logo with exact opacity and page-range control."
+            ],
+            tips: [
+                "Use 'Preview Final Result' to verify both the old watermark removal and the new watermark placement on the page.",
+                "If a stubborn raster watermark remains, drag a selection box over it and enable Deep AI Inpainting.",
+                "Specify a page range in Step 2 if you want to skip adding the new watermark to cover pages."
+            ],
+            relatedGuide: { path: "/guides/document-watermark-protection", label: "Adding & Replacing PDF Watermarks Cleanly" }
+        }
     }
 };
 

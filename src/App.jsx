@@ -22,6 +22,7 @@ const CropPdfTool = lazy(() => import('./components/CropPdfTool'));
 const CompressPdfTool = lazy(() => import('./components/CompressPdfTool'));
 const RedactPdfTool = lazy(() => import('./components/RedactPdfTool'));
 const WatermarkRemoverTool = lazy(() => import('./components/WatermarkRemoverTool'));
+const ReplaceWatermarkTool = lazy(() => import('./components/ReplaceWatermarkTool'));
 const PdfToWordTool = lazy(() => import('./components/PdfToWordTool'));
 const OcrPdfTool = lazy(() => import('./components/OcrPdfTool'));
 const GoogleDriveToPdfTool = lazy(() => import('./components/GoogleDriveToPdfTool'));
@@ -52,6 +53,7 @@ import {
   RotatePdfIcon,
   AddWatermarkIcon,
   RemoveWatermarkIcon,
+  ReplaceWatermarkIcon,
   CropPdfIcon,
   ProtectPdfIcon,
   EditPdfIcon,
@@ -80,6 +82,7 @@ const pathToMarketingKey = {
   '/crop-pdf': 'crop',
   '/edit-pdf': 'editor',
   '/remove-watermark': 'remover_tool',
+  '/replace-watermark': 'replace_watermark',
   '/protect-pdf': 'protect',
   '/redact-pdf': 'redact',
 };
@@ -102,6 +105,7 @@ const toolKeywords = {
   'crop': "crop PDF, trim PDF margins, change page size PDF, crop PDF online, adjust PDF view",
   'editor': "edit PDF online, free PDF editor, write on PDF, annotate PDF, add text to PDF",
   'remover_tool': "remove watermark from PDF, watermark remover online, clean PDF watermark, delete PDF objects",
+  'replace_watermark': "replace watermark in PDF, remove and add watermark PDF, swap PDF watermark online, clean and re-watermark PDF",
   'protect': "protect PDF, password protect PDF, encrypt PDF, lock PDF document, secure PDF files online",
   'redact': "redact PDF, black out PDF text, permanently hide PDF info, secure redaction online, GDPR PDF tool"
 };
@@ -146,6 +150,7 @@ const categories = [
       { path: '/crop-pdf', name: 'Crop PDF', desc: 'Crop PDF margins, change PDF page size.', icon: <CropPdfIcon />, component: CropPdfTool },
       { path: '/edit-pdf', name: 'Edit PDF', desc: 'Add text, images, shapes or freehand annotations to a PDF document.', icon: <EditPdfIcon />, component: EditorTool },
       { path: '/remove-watermark', name: 'Remove Watermark', desc: 'True watermark removal: identifies and deletes recurring objects from PDF data.', icon: <RemoveWatermarkIcon />, component: WatermarkRemoverTool },
+      { path: '/replace-watermark', name: 'Replace Watermark', desc: 'Remove old watermarks and add a new text or image watermark in one step.', icon: <ReplaceWatermarkIcon />, component: ReplaceWatermarkTool },
     ]
   },
   {
